@@ -239,3 +239,59 @@ test("cancellation survives a refresh before the job ID is known", async () => {
   assert.equal(after.stored().pendingSubmission, null);
   after.unmount();
 });
+
+test("an interrupted durable upload becomes retryable with the same tab owner and submission", async () => {
+  const route = "/jobs?filename=capture.csv";
+  const storage = ownerStorage({ pendingSubmission: {
+    id: submissionId, filename: file.name, route, fileSignature: "64:3000",
+  } });
+  let uploads = 0;
+  const browser = mount({ storage, async fetch(url, options) {
+    assert.equal(options.headers.Authorization, "Bearer " + owner);
+    if (url === "/jobs/submissions/" + submissionId) return response({
+      id: result.analysis_id, filename: file.name, state: "interrupted", stage: "upload_interrupted",
+      submission_source: "upload", submission_id: submissionId, upload_committed: false,
+    });
+    assert.equal(url, "/jobs/" + result.analysis_id);
+    return response({ id: result.analysis_id, filename: file.name, state: "completed", result });
+  }, upload(xhr) {
+    uploads += 1;
+    assert.equal(xhr.headers.Authorization, "Bearer " + owner);
+    assert.equal(new URL(xhr.url, "http://fixture.test").searchParams.get("submission_id"), submissionId);
+    xhr.status = 202;
+    xhr.response = { id: result.analysis_id, filename: file.name, state: "queued", upload_committed: true };
+    xhr.onload();
+  } });
+  await browser.poll();
+  assert.equal(browser.jobs.job.state, "interrupted");
+  assert.equal(browser.jobs.busy, false);
+  assert.equal(browser.stored().pendingSubmission.id, submissionId);
+  const interrupted = browser.jobs.job;
+  await browser.jobs.submit({ ...file, name: "other.csv" }, interrupted);
+  assert.equal(uploads, 0);
+  await browser.jobs.submit(file, interrupted);
+  browser.render();
+  assert.equal(browser.stored().pendingSubmission, null);
+  await browser.poll();
+  assert.deepEqual(browser.completed, [result]);
+  assert.equal(uploads, 1);
+  browser.unmount();
+});
+
+test("history requests reuse the private session and accept a response without a body", async () => {
+  const requests = [];
+  const browser = mount({ storage: ownerStorage(), async fetch(url, options) {
+    assert.equal(options.headers.Authorization, "Bearer " + owner);
+    requests.push([url, options.method ?? "GET"]);
+    return url === "/jobs" ? response({}, 405) : {
+      ok: true, status: 204, json: async () => { throw new Error("A 204 reply has no JSON body."); },
+    };
+  } });
+  await assert.rejects(() => browser.jobs.historyRequest("/jobs"), { status: 405 });
+  assert.equal(browser.stored().token, owner);
+  assert.equal(await browser.jobs.historyRequest("/jobs/" + result.analysis_id + "/result", {
+    method: "DELETE",
+  }), null);
+  assert.deepEqual(requests, [["/jobs", "GET"], ["/jobs/" + result.analysis_id + "/result", "DELETE"]]);
+  browser.unmount();
+});

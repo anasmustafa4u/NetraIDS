@@ -114,7 +114,8 @@ function ReplayFindingList({ type, data, page, onPage }) {
   );
 }
 
-function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loading, showPrimary }) {
+function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loading, showPrimary,
+  trackedFlowNumber, focusTrackedFlow }) {
   const [selection, setSelection] = useState(null);
   if (selection && selection.index !== position.index) setSelection(null);
   const selectedFlow = selection?.index === position.index ? selection.flow : null;
@@ -138,7 +139,8 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
           </dl>}
         </div>
         <FlowTable rows={flows?.rows ?? []} start={flows?.offset ?? 0} fullCapture ready={Boolean(flows)}
-          showPrimary={showPrimary} inspectedFlow={selectedFlow} onInspect={(flow) => {
+          showPrimary={showPrimary} inspectedFlow={selectedFlow}
+          trackedFlowNumber={trackedFlowNumber} focusTrackedFlow={focusTrackedFlow} onInspect={(flow) => {
           onPause();
           setSelection({ index: position.index, flow });
         }} />
@@ -155,15 +157,19 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
   );
 }
 
-function CaptureReplay({ results, apiBase, getAuthHeaders }) {
+function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
   const summary = results.evidence_summary.replay;
   const overview = useEvidencePage(summary.total_windows > 0 ? analysisPath(apiBase, results, "replay") : null, getAuthHeaders);
-  const [position, setPosition] = useState(() => windowPosition(0));
+  const [position, setPosition] = useState(() => ({
+    ...windowPosition(investigation?.windowIndex ?? 0),
+    flowPage: investigation ? Math.floor(investigation.flowOffset / FLOW_PAGE_SIZE) : 0,
+  }));
+  const [focusTrackedFlow, setFocusTrackedFlow] = useState(Boolean(investigation));
   const [playRequested, setPlayRequested] = useState(false);
   const [speed, setSpeed] = useState(1);
   const { index, flowPage, eventPage, incidentPage } = position;
   const total = overview.data?.total_windows ?? 0;
-  const request = useEvidencePage(total > 0 ? analysisPath(apiBase, results, `replay/windows/${index}`, {
+  const request = useEvidencePage(summary.total_windows > 0 ? analysisPath(apiBase, results, `replay/windows/${index}`, {
     flow_limit: FLOW_PAGE_SIZE, flow_offset: flowPage * FLOW_PAGE_SIZE,
     event_limit: FINDING_PAGE_SIZE, event_offset: eventPage * FINDING_PAGE_SIZE,
     incident_limit: FINDING_PAGE_SIZE, incident_offset: incidentPage * FINDING_PAGE_SIZE,
@@ -181,18 +187,24 @@ function CaptureReplay({ results, apiBase, getAuthHeaders }) {
     return () => clearTimeout(timer);
   }, [playing, snapshot, index, speed, total]);
 
-  function seek(next) {
+  function pauseForInteraction() {
     setPlayRequested(false);
+    setFocusTrackedFlow(false);
+  }
+
+  function seek(next) {
+    pauseForInteraction();
     setPosition(windowPosition(next, index));
   }
 
   function togglePlayback() {
+    setFocusTrackedFlow(false);
     if (index === total - 1) setPosition(windowPosition(0, index));
     setPlayRequested(!playing);
   }
 
   function changePage(name, page) {
-    setPlayRequested(false);
+    pauseForInteraction();
     setPosition((previous) => ({ ...previous, [name]: page, direction: "selection" }));
   }
 
@@ -214,14 +226,16 @@ function CaptureReplay({ results, apiBase, getAuthHeaders }) {
       </section>
       <RequestState request={{ ...request, retry: () => { setPlayRequested(false); request.retry(); } }} label="window evidence" />
       {total > 0 && <ReplayEvidence snapshot={snapshot} position={position} provenance={results.evidence_summary.provenance}
-        loading={request.loading} showPrimary={hasPrimaryModel(results)} onPage={changePage} onPause={() => setPlayRequested(false)} />}
+        loading={request.loading} showPrimary={hasPrimaryModel(results)} onPage={changePage} onPause={pauseForInteraction}
+        trackedFlowNumber={investigation?.flowNumber} focusTrackedFlow={focusTrackedFlow} />}
     </div>
   );
 }
 
-export default function ReplayWorkspace({ results, apiBase = "", getAuthHeaders, onChooseCapture }) {
+export default function ReplayWorkspace({ results, apiBase = "", getAuthHeaders, onChooseCapture, investigation }) {
   if (results?.analysis_id && results.evidence_summary?.replay) {
-    return <CaptureReplay key={results.analysis_id} results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders} />;
+    return <CaptureReplay key={results.analysis_id} results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders}
+      investigation={investigation} />;
   }
   return (
     <section className="forensics-card evidence-empty">

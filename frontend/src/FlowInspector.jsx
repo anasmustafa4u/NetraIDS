@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Clock3, X } from "lucide-react";
 import { matchesSignal } from "./detection.mjs";
 import { BEHAVIORS, binaryScore, endpoint, flowLabel, observed } from "./evidence-utils.mjs";
 
@@ -16,7 +16,7 @@ function Signal({ name, headline, detail, tone }) {
   );
 }
 
-export default function FlowInspector({ flow, provenance, onClose, showPrimary = typeof flow.is_primary_model_alert === "boolean" }) {
+export default function FlowInspector({ flow, provenance, onClose, onTrace, showPrimary = typeof flow.is_primary_model_alert === "boolean" }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -53,6 +53,14 @@ export default function FlowInspector({ flow, provenance, onClose, showPrimary =
         <form method="dialog"><button className="theme-toggle-btn" aria-label="Close flow evidence"><X size={16} aria-hidden="true" /></button></form>
       </div>
       <div className="evidence-inspector-body">
+        {onTrace && (
+          <button type="button" className="inspect-flow-btn flow-inspector-trace" onClick={() => {
+            dialogRef.current?.close();
+            onTrace();
+          }}>
+            <Clock3 size={16} aria-hidden="true" /> Trace in Replay
+          </button>
+        )}
         {verdict && (
           <section className="evidence-inspector-verdict" aria-label="Analysis decision">
             <h3>{verdict}</h3>

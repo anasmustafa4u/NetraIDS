@@ -136,8 +136,26 @@
 .incident-event-links ul { padding: 0; margin: 0; list-style: none; }
 .incident-event-links li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
 .incident-event-links li + li { margin-top: 5px; }
-.incident-event-links button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+.incident-event-links button[aria-pressed="true"],
+.incident-event-links button[data-tracked-proof="true"] { border-color: var(--accent); background: var(--accent-dim); }
 .incident-event-links .evidence-message { margin-top: 8px; }
+.incident-evidence-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 7px;
+}
+.incident-evidence-heading h3 { margin: 0; }
+.incident-trace-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.incident-trace-button svg { color: var(--accent); }
+.incident-trace-flow { color: var(--text-2); }
 .incident-flow-evidence .data-table-wrap { margin: 0; }
 
 .incident-review-form { display: grid; gap: 8px; }

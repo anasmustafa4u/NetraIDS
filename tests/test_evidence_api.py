@@ -119,6 +119,13 @@ class EvidenceApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(match["rows"][0]["flow_identifier"], "needle-outside-preview")
         self.assertEqual(match["rows"][0]["flow_number"], analysis["total_flows"])
         self.assertEqual(match["rows"][0]["destination_port"], 53)
+        exact = await self.read_evidence(analysis, "flows", flow_number=analysis["total_flows"], limit=1)
+        self.assertEqual(exact, match)
+        filtered = await self.read_evidence(analysis, "flows", flow_number=analysis["total_flows"], signal="known")
+        self.assertEqual(filtered["rows"], [])
+        self.assertEqual(filtered["total"], 0)
+        absent = await self.read_evidence(analysis, "flows", flow_number=analysis["total_flows"] + 1, limit=1)
+        self.assertEqual(absent, {"rows": [], "total": 0, "limit": 1, "offset": 0})
 
         first_page = await self.read_evidence(analysis, "flows", limit=2, offset=0)
         second_page = await self.read_evidence(analysis, "flows", limit=2, offset=2)
@@ -289,6 +296,8 @@ class EvidenceApiTests(unittest.IsolatedAsyncioTestCase):
             ("flows", {"limit": 101}),
             ("flows", {"offset": -1}),
             ("flows", {"signal": "invalid"}),
+            ("flows", {"flow_number": 0}),
+            ("flows", {"flow_number": 2_147_483_648}),
             ("events", {"limit": 0}),
         ):
             with self.subTest(resource=resource, params=params):

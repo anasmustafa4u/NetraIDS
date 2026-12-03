@@ -24,12 +24,14 @@ import {
   Upload,
   Zap,
 } from "lucide-react";
+import CaptureHistory from "./CaptureHistory.jsx";
 import CaptureModelComparison from "./CaptureModelComparison.jsx";
 import CaptureOverview, { CaptureHero, KpiCard } from "./CaptureOverview.jsx";
 import DetectionPolicy from "./DetectionPolicy.jsx";
 import EvaluationRun from "./EvaluationRun.jsx";
 import FlowEvidence from "./FlowEvidence.jsx";
 import IncidentWorkspace from "./IncidentWorkspace.jsx";
+import InvestigationTrail from "./InvestigationTrail.jsx";
 import IntegrationsWorkspace from "./IntegrationsWorkspace.jsx";
 import JobProgress from "./JobProgress.jsx";
 import ModelBenchmark from "./ModelBenchmark.jsx";
@@ -41,6 +43,7 @@ import SignalCursor from "./SignalCursor.jsx";
 import { completeAnalysis, reviewDraft, setReviewDraft } from "./analysis-view.mjs";
 import useSignalLighting from "./useSignalLighting.js";
 import useAnalysisJobs from "./useAnalysisJobs.js";
+import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./App.css";
 import "./SignalMotion.css";
 
@@ -109,6 +112,7 @@ function captureSize(size) {
 export default function App() {
   const lightingRoot = useSignalLighting();
   const mainRef = useRef(null);
+  const captureInputRef = useRef(null);
   const [theme, setTheme] = useState(getInitialTheme);
   const [activeTab, setActiveTab] = useState("console");
   const activeTabRef = useRef("console");
@@ -128,10 +132,25 @@ export default function App() {
   const [fileError, setFileError] = useState(null);
   const [exportError, setExportError] = useState(null);
   const [initialSignal, setInitialSignal] = useState("all");
+  const [investigation, setInvestigation] = useState(null);
+  const [retryTarget, setRetryTarget] = useState(null);
   const {
     job, pendingCapture, busy, progress, error: jobError, maxUploadBytes,
     submit, submitSample, submitFeed, cancel, getAuthHeaders,
+    hasSession, historyRequest, followJob, updateResultRetention, forgetResult,
   } = useAnalysisJobs({ apiUrl: API_URL, readResponse, onComplete });
+  const trace = investigation?.analysisId === results?.analysis_id && results?.job_id ? investigation : null;
+  const traceVisit = trace ? `${trace.analysisId}:${trace.visit}` : undefined;
+  const position = useEvidencePage(trace ? analysisPath(API_URL, results, "replay/position", {
+    flow_number: trace.flowNumber,
+  }) : null, getAuthHeaders);
+  const linkedReplay = position.data?.window_index != null ? {
+    flowNumber: position.data.flow_number,
+    windowIndex: position.data.window_index,
+    flowOffset: position.data.flow_offset,
+    start: position.data.start,
+  } : null;
+  const traceAvailable = Boolean(results?.job_id && results.evidence_summary?.replay);
 
   // Simulator state
   const [simRunning, setSimRunning] = useState(false);
@@ -140,6 +159,8 @@ export default function App() {
   const [simFlows, setSimFlows] = useState([]);
 
   const limit = maxUploadBytes ?? advertisedUploadLimit;
+  const interrupted = job?.state === "interrupted" ? job : null;
+  const retry = retryTarget && !(job?.id === retryTarget.id && job.upload_committed) ? retryTarget : null;
   const error = fileError ?? jobError;
   const showingEarlierResults = Boolean(results && job && results.job_id !== job.id);
   const newer = latest && latest.analysis_id !== results?.analysis_id ? latest : null;
@@ -233,6 +254,11 @@ export default function App() {
 
   const selectFile = (candidate) => {
     if (!candidate) return;
+    if (retry && candidate.name !== retry.filename) {
+      setFile(null);
+      setFileError({ name: candidate.name, message: "Choose the original " + retry.filename + " file or select a different capture." });
+      return;
+    }
     if (!/\.(csv|pcap|pcapng|pcap10)$/i.test(candidate.name)) {
       setFile(null);
       setFileError({ name: candidate.name, message: "Choose a CSV, PCAP, PCAPNG, or PCAP10 file." });
@@ -250,11 +276,27 @@ export default function App() {
     setFileError(null);
   };
 
-  const handleAnalyzeUpload = () => {
+  const handleAnalyzeUpload = async () => {
     if (!file || busy || apiStatus !== "online") return;
     setFileError(null);
     setExportError(null);
-    void submit(file);
+    const accepted = await submit(file, retry);
+    if (accepted && retry) setRetryTarget((current) => current === retry ? null : current);
+  };
+
+  const prepareUploadRetry = (item) => {
+    if (busy) return;
+    setRetryTarget(item);
+    setFile((current) => current?.name === item.filename ? current : null);
+    setFileError(null);
+    captureInputRef.current?.focus();
+  };
+
+  const clearUploadRetry = () => {
+    setRetryTarget(null);
+    setFile(null);
+    setFileError(null);
+    captureInputRef.current?.focus();
   };
 
   const handleImportFeed = (snapshot, operatorToken) => {
@@ -274,6 +316,30 @@ export default function App() {
     navigate("forensics");
   };
 
+  const traceFlow = (flow, incident) => {
+    if (!traceAvailable || !Number.isSafeInteger(flow.flow_number) || flow.flow_number < 1) return;
+    setInvestigation((previous) => ({
+      ...(incident ?? (trace?.flowNumber === flow.flow_number ? trace : null)),
+      analysisId: results.analysis_id,
+      flowNumber: flow.flow_number,
+      visit: (previous?.visit ?? 0) + 1,
+    }));
+    navigate("replay");
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
+  const openLinkedEvidence = (tab) => {
+    if (tab === "forensics") setInitialSignal("all");
+    setInvestigation((previous) => previous && { ...previous, visit: previous.visit + 1 });
+    navigate(tab);
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
+  const clearInvestigation = () => {
+    setInvestigation(null);
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
   const openStoryWorkspace = (workspace) => {
     if (workspace === "forensics") inspectSignal("all");
     else navigate(workspace);
@@ -282,8 +348,46 @@ export default function App() {
 
   const viewAnalysis = (capture) => {
     setExportError(null);
+    if (capture.analysis_id !== results?.analysis_id) setInvestigation(null);
     setAnalysisView((view) => ({ ...view, viewed: capture }));
     mainRef.current?.focus({ preventScroll: true });
+  };
+
+  const openHistoryResult = (capture) => {
+    viewAnalysis(capture);
+    requestAnimationFrame(() => {
+      if (activeTabRef.current === "console") document.getElementById("capture-findings")?.focus();
+    });
+  };
+
+  const updateHistoryRetention = async (id, seconds) => {
+    const updated = await historyRequest("/jobs/" + encodeURIComponent(id) + "/retention", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seconds }),
+    });
+    updateResultRetention(updated);
+    return updated;
+  };
+
+  const deleteHistoryResult = async (id) => {
+    try {
+      await historyRequest("/jobs/" + encodeURIComponent(id) + "/result", { method: "DELETE" });
+    } catch (error) {
+      if (![404, 410].includes(error.status)) throw error;
+    }
+    forgetResult(id);
+    setAnalysisView((view) => {
+      const remainingLatest = view.latest?.job_id === id ? null : view.latest;
+      const drafts = { ...view.drafts };
+      delete drafts[id];
+      return {
+        ...view, drafts, latest: remainingLatest,
+        viewed: view.viewed?.job_id === id ? remainingLatest : view.viewed,
+      };
+    });
+    setInvestigation((current) => current?.analysisId === id ? null : current);
+    setRetryTarget((current) => current?.id === id ? null : current);
   };
 
   // Export results CSV
@@ -393,6 +497,10 @@ export default function App() {
             <p>{view.description}</p>
           </div>
         )}
+        {trace && ["incidents", "replay", "forensics"].includes(activeTab) && (
+          <InvestigationTrail filename={results.filename} trace={trace} position={position}
+            activeTab={activeTab} onNavigate={openLinkedEvidence} onClear={clearInvestigation} />
+        )}
 
         {/* ── 1. DETECTION CONSOLE TAB ── */}
         {activeTab === "console" && (
@@ -428,6 +536,7 @@ export default function App() {
                 <input
                   type="file"
                   accept=".csv,.pcap,.pcapng,.pcap10"
+                  ref={captureInputRef}
                   aria-label="Choose a network capture"
                   disabled={busy}
                   onChange={(event) => {
@@ -465,9 +574,21 @@ export default function App() {
                   disabled={!file || busy || apiStatus !== "online"}
                 >
                   {busy ? <RefreshCw size={16} className="spin" /> : <Zap size={16} />}
-                  {busy ? "Analyzing…" : "Run analysis"}
+                  {busy ? "Analyzing…" : retry ? "Retry upload" : "Run analysis"}
                 </button>
-                <JobProgress job={job} progress={progress} onCancel={cancel} />
+                {!interrupted && <JobProgress job={job} progress={progress} onCancel={cancel} />}
+                {(interrupted || retry) && (
+                  <div className="capture-upload-retry">
+                    <p role="status">{retry
+                      ? "Select the original " + retry.filename + " file. The full file will be uploaded again for this analysis."
+                      : interrupted.filename + " was interrupted before it finished uploading."}</p>
+                    {retry
+                      ? <button type="button" className="inspect-flow-btn" disabled={busy}
+                        onClick={clearUploadRetry}>Use a different capture</button>
+                      : interrupted.submission_source === "upload" && interrupted.submission_id &&
+                        <button type="button" className="inspect-flow-btn" onClick={() => prepareUploadRetry(interrupted)}>Retry interrupted upload</button>}
+                  </div>
+                )}
                 {!busy && results && (
                   <a className="capture-findings-link" href="#capture-findings" data-cursor="inspect">
                     {showingEarlierResults ? "View previous findings" : "View findings"} <ArrowDown size={15} aria-hidden="true" />
@@ -487,6 +608,10 @@ export default function App() {
                 </div>
               </div>
             )}
+
+            <CaptureHistory hasSession={hasSession} request={historyRequest} activeJob={job} viewedJobId={results?.job_id}
+              busy={busy} onOpen={openHistoryResult} onFollow={followJob} onRetry={prepareUploadRetry}
+              onRetention={updateHistoryRetention} onDelete={deleteHistoryResult} />
 
             {results && (
               <>
@@ -878,14 +1003,15 @@ export default function App() {
             onSubmit={handleImportFeed} onAccepted={() => navigate("console")} readResponse={readResponse} />
         )}
 
-        {activeTab === "replay" && (
-          <ReplayWorkspace apiBase={API_URL} results={results}
+        {activeTab === "replay" && !position.loading && (
+          <ReplayWorkspace key={traceVisit} apiBase={API_URL} results={results} investigation={linkedReplay}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined} onChooseCapture={() => navigate("console")} />
         )}
 
         {activeTab === "incidents" && (
-          <IncidentWorkspace apiBase={API_URL} results={results}
+          <IncidentWorkspace key={traceVisit} apiBase={API_URL} results={results} investigation={trace}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined} onChooseCapture={() => navigate("console")}
+            onTraceFlow={traceAvailable ? traceFlow : undefined}
             initialReview={initialReview}
             getReviewDraft={(incidentId) => reviewDraft(analysisView, results.analysis_id, incidentId)}
             onReviewDraftChange={(incidentId, draft) => setAnalysisView((view) => setReviewDraft(view, results, incidentId, draft))} />
@@ -893,10 +1019,13 @@ export default function App() {
 
         {activeTab === "forensics" && (
           <FlowEvidence
+            key={traceVisit}
             apiBase={API_URL}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined}
             results={results}
             initialSignal={initialSignal}
+            trackedFlowNumber={trace?.flowNumber}
+            onTraceFlow={traceAvailable ? traceFlow : undefined}
             onExport={handleExportCSV}
             onChooseCapture={() => navigate("console")}
           />

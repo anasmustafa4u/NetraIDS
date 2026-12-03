@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Open NetraIDS</title>
+  <link rel="stylesheet" href="/launcher.css">
+</head>
+<body>
+  <main>
+    <h1>NetraIDS</h1>
+    <p>Open the hosted workspace to analyze captures and review detection evidence.</p>
+    <form action="/api/launch" method="post">
+      <label for="access-key">Workspace access key</label>
+      <input id="access-key" name="accessKey" type="password" autocomplete="current-password" required maxlength="512">
+      <button type="submit">Open workspace</button>
+    </form>
+    <p class="note">Startup may take a moment. Enter the same key again when the workspace opens. Return here when the hosted session expires.</p>
+  </main>
+</body>
+</html>

@@ -298,7 +298,7 @@ def convert_pcap_to_csv(input_path, output_path):
         with tempfile.NamedTemporaryFile(
             suffix=".pcap",
             prefix="sentinelai_ethernet_",
-            dir=input_path.parent,
+            dir=output_path.parent,
             delete=False,
         ) as normalized:
             normalized_path = Path(normalized.name)

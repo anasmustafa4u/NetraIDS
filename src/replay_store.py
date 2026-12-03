@@ -25,6 +25,10 @@ class ReplayWindowNotFound(LookupError):
     """The requested index has no recorded minute."""
 
 
+class ReplayFlowNotFound(LookupError):
+    """The requested flow number is absent from this analysis."""
+
+
 def _format_time(seconds):
     if seconds is None:
         return None
@@ -148,6 +152,34 @@ def read_replay(path, *, buckets=60):
                     "flagged_flow_count": flagged,
                 })
         return {**summary, "overview": overview}
+
+
+def read_replay_position(path, flow_number):
+    """Locate a flow in replay's time-ordered minute, preserving untimed flows."""
+    with _read_database(path) as db:
+        row = db.execute("""
+            SELECT target.window_index, window.start_seconds,
+                   CASE WHEN target.window_index IS NOT NULL THEN (
+                       SELECT COUNT(*)
+                       FROM replay_members AS earlier
+                       WHERE earlier.window_index = target.window_index
+                         AND (earlier.observed_ns, earlier.flow_number)
+                             < (target.observed_ns, target.flow_number)
+                   ) END
+            FROM flows
+            LEFT JOIN replay_members AS target USING (flow_number)
+            LEFT JOIN replay_windows AS window USING (window_index)
+            WHERE flows.flow_number = ?
+        """, (flow_number,)).fetchone()
+        if row is None:
+            raise ReplayFlowNotFound("The flow does not exist in this analysis.")
+        window_index, start, flow_offset = row
+        return {
+            "flow_number": flow_number,
+            "window_index": window_index,
+            "flow_offset": flow_offset,
+            "start": _format_time(start),
+        }
 
 
 def _page(key, rows, total, limit, offset):

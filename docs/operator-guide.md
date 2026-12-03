@@ -86,6 +86,46 @@ The fresh Compose project starts with an empty lifecycle registry. If you operat
 
 The application runs one analysis at a time, with up to five active jobs across the API and two per browser session. You can browse while a job is queued or running. **Cancel analysis** stops a queued job immediately. A running detector can finish its current step before cancellation takes effect.
 
+## Durable capture history
+
+Enable durable mode before submitting captures you want to reopen after a restart. In Compose, enable it with `NETRA_DURABLE_JOBS=1 docker compose up --build --wait` and keep the same `netra-data` volume. For a native macOS or Linux setup, run one Uvicorn worker against a dedicated results directory on a persistent local filesystem.
+
+```bash
+export NETRA_RESULTS_DIR="$PWD/data/processed/phase25-local"
+export NETRA_DURABLE_JOBS=1
+"$HOME/.venvs/netraids/bin/python" -m uvicorn api:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Run that command from the repository root. Point the Vite frontend at the matching backend port, or serve the built dashboard through `NETRA_FRONTEND_DIR`. Start from the same dashboard URL and keep its browser tab open. The private session is stored in that tab, and one API process owns the results directory. Keep the `durable-v1` store and its signing key together when restoring a backup.
+
+1. In **Captures**, submit your PCAP or compatible CSV. Open **Capture history** to see its status. Choose **Open results** to revisit a finished analysis and its evidence, incidents, and replay.
+2. If the backend stops during analysis or result publication, it requeues the committed capture at startup. If it stops during transfer, choose **Retry upload**, reselect the original file, and run the analysis. The upload starts from the beginning under the same job ID.
+3. Use **Retention (seconds)** and **Save retention** on a completed result. The clock starts at completion. The default is 3,600 seconds. The permitted range is 60 seconds to the configured ceiling, which defaults to 86,400 seconds. Set `NETRA_RESULT_TTL_SECONDS` or `NETRA_MAX_RESULT_TTL_SECONDS` before startup to change the defaults.
+4. Choose **Delete analysis**, then **Confirm deletion**. Deletion and expiration retire the analysis from history and remove its stored results. Any download already in progress can finish. Separately saved exports and feed snapshots have their own retention.
+
+The history API uses the existing private analysis session. `GET /jobs` lists job summaries. `PATCH /jobs/{id}/retention` updates a completed result’s retention in seconds. `DELETE /jobs/{id}/result` deletes a finished analysis. The authenticated evidence and download routes enforce the same ownership. The global job record limit still applies, so expiry or deletion releases space when saved records fill it.
+
+### Phase 25 recovery and load checks
+
+Run from the repository root with the runtime dependencies installed. The harness builds its own synthetic models and captures and starts Uvicorn on loopback.
+
+```bash
+netra_check_root="$(mktemp -d)"
+python -m scripts.phase25_durable_smoke recovery "$netra_check_root/recovery"
+python -m scripts.phase25_durable_smoke load "$netra_check_root/load"
+```
+
+The recovery receipt records three abrupt shutdowns during transfer, analysis, and result publication. It checks a stable job ID on retry, unchanged replay and CSV digests, cross-session denial, expiry, and deletion across restart. The Chrome check used `test_pcaps/benign_only.pcap` and opened the same analysis after restarting the backend in the same tab. It also verified the saved retention setting and confirmed deletion through the UI. A separate live test stopped the API during conversion of the same PCAP. The converter exited with its parent, and the recovered 650-flow result matched the uninterrupted replay and CSV digests.
+
+| 100,000-flow synthetic test | Observed result |
+| --- | ---: |
+| Upload and admission | 18.0 ms |
+| Submission through completion | 6,546.8 ms |
+| Peak API worker resident memory | 452.8 MiB |
+| Admission at the owner and global queue limits | HTTP 429 at 2 and 5 active reservations respectively |
+
+These are observations from one run on an Apple M4 with Python 3.13.3 and one Uvicorn worker. Each harness run writes a `receipt.json` with the capture fingerprint and machine and workload details. [Verification harness](../scripts/phase25_durable_smoke.py)
+
 ## Enable operator controls, feeds, and an outbox
 
 The default Compose deployment supports manual uploads and downloadable findings. For authorized feed import, SIEM outbox publication, or model lifecycle changes, configure an operator token. Keep credential setup and the dashboard on a trusted local deployment.
@@ -118,7 +158,7 @@ services:
           create_host_path: false
 ```
 
-Applying the configuration can recreate the API process and expire active capture sessions. Export required results first. Use the same release project, models directory, and port as the deployment you are updating.
+Applying the configuration can recreate the API process. Preserve the durable results volume or export required results before restarting a deployment in its default temporary mode. Use the same release project, models directory, and port as the deployment you are updating.
 
 ```bash
 netra_operator_override="data/processed/compose.operator.yaml"
@@ -148,8 +188,8 @@ docker compose -p "$netra_release_project" logs --tail 100 app
 | Upload is rejected | Check file type, required features, size, row count, and PCAP conversion limits. On HTTP 429, wait for an active job to finish or cancel your queued job before retrying. |
 | Model comparison or a policy signal is unavailable | Check optional model artifacts and the capture’s label or feature coverage. A readiness pass covers the required detector and job infrastructure. |
 | Feed or publish action is unavailable | Check the token and the configured mounts. Confirm the feed is readable and the outbox exists and is writable by the API account. |
-| Capture or review history disappeared | Reanalyze the original capture after the one-hour result expiry or an API restart. Use previously downloaded exports for retained evidence. |
+| Capture or review history disappeared | Check the expiry and open **Capture history** in the same tab. After a restart, verify that durable mode is enabled and uses the original data directory. Reanalyze the original capture if the saved result expired. |
 
-Match the response’s `X-Request-ID` to the structured request record in the service logs. Metrics show request durations, queue capacity, and job outcomes. Those metrics reset when the API process restarts. Refreshing a browser tab can reconnect to its current private analysis while that process is running.
+Match the response’s `X-Request-ID` to the structured request record in the service logs. Metrics show request durations, queue capacity, and job outcomes. Those metrics reset when the API process restarts. Refreshing a browser tab can reconnect to its private session. In durable mode, the same session remains available across API restarts until its results expire.
 
-`docker compose down` stops the service and retains named volumes. In Compose, the model lifecycle registry and configuration’s SIEM outbox live on the `netra-data` volume. Preserve that volume for recovery and handle capture and export retention separately. The Compose port is bound to loopback for local use.
+`docker compose down` stops the service and retains named volumes. In Compose, the model lifecycle registry, durable capture store, and configured SIEM outbox live on the `netra-data` volume. Preserve that volume for recovery and handle capture and export retention separately. The Compose port is bound to loopback for local use.

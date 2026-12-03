@@ -265,11 +265,11 @@ function Report({ report }) {
   );
 }
 
-export default function ModelComparisonWorkspace({ results, apiBase, onChooseCapture }) {
+export default function ModelComparisonWorkspace({ results, apiBase, onChooseCapture, benchmarkReport }) {
   const [scope, setScope] = useState(results?.model_comparison ? "upload" : "development_benchmark");
-  const benchmark = useEvidencePage(`${apiBase}/models/comparison/benchmark`, undefined, true);
+  const benchmark = useEvidencePage(benchmarkReport ? null : `${apiBase}/models/comparison/benchmark`, undefined, true);
   const isBenchmark = scope === "development_benchmark";
-  const candidateReport = isBenchmark ? benchmark.data : results?.model_comparison;
+  const candidateReport = isBenchmark ? benchmarkReport ?? benchmark.data : results?.model_comparison;
   const report = downloadableReport(candidateReport, scope) ? candidateReport : null;
 
   return (
@@ -283,11 +283,11 @@ export default function ModelComparisonWorkspace({ results, apiBase, onChooseCap
           <ArrowDownToLine size={15} aria-hidden="true" /> Download comparison JSON
         </button>}
       </header>
-      <div className="comparison-choices comparison-scopes" role="group" aria-label="Evidence source">
+      {!benchmarkReport && <div className="comparison-choices comparison-scopes" role="group" aria-label="Evidence source">
         {SCOPES.map(([value, label, Icon]) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => setScope(value)}>
           <Icon size={16} aria-hidden="true" /> {label}
         </button>)}
-      </div>
+      </div>}
       {report && <Report report={report} key={`${scope}-${report.population?.id}`} />}
       {isBenchmark && benchmark.loading && <p className="comparison-muted" role="status">Loading development benchmark…</p>}
       {isBenchmark && (benchmark.error || (candidateReport && !report)) && (

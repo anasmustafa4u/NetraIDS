@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ClipboardList, Layers, Network } from "lucide-react";
+import { ArrowRight, ClipboardList, Clock3, Layers, Network } from "lucide-react";
 import EvidenceArrival from "./EvidenceArrival.jsx";
 import { FlowTable, PageControls, RequestState } from "./FlowEvidence.jsx";
 import FlowInspector from "./FlowInspector.jsx";
 import { hasPrimaryModel } from "./detection.mjs";
+import { flowLabel } from "./evidence-utils.mjs";
 import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./IncidentWorkspace.css";
 
@@ -76,7 +77,7 @@ function IncidentList({ request, selectedId, onSelect, page, onPageChange }) {
   );
 }
 
-function RelatedEvents({ events, links, proof, proofNumber, onInspectSharedFlow }) {
+function RelatedEvents({ events, links, proof, proofNumber, trackedFlowNumber, onInspectSharedFlow }) {
   if (!events?.length) return null;
   return (
     <section className="incident-related-events" aria-labelledby="incident-events-title">
@@ -104,6 +105,8 @@ function RelatedEvents({ events, links, proof, proofNumber, onInspectSharedFlow 
               <li key={`${link.source_event_id}-${link.target_event_id}`}>
                 <span><code>{link.source_event_id}</code> and <code>{link.target_event_id}</code> share {link.shared_flow_count.toLocaleString()} {link.shared_flow_count === 1 ? "flow" : "flows"}.</span>
                 <button type="button" className="inspect-flow-btn" data-cursor="inspect"
+                  data-proof-flow-number={link.example_flow_number}
+                  data-tracked-proof={trackedFlowNumber === link.example_flow_number || undefined}
                   aria-pressed={proofNumber === link.example_flow_number}
                   onClick={() => onInspectSharedFlow(link.example_flow_number)}>Inspect shared flow {link.example_flow_number.toLocaleString()}</button>
               </li>
@@ -224,14 +227,21 @@ function ReviewHistory({ incident, page, onPageChange }) {
   );
 }
 
-function incidentView(incidentId) {
-  return { incidentId, flowPage: 0, reviewPage: 0, selectedFlow: null, proofNumber: null };
+function incidentView(incidentId, investigation) {
+  const restored = investigation?.incidentId === incidentId ? investigation : null;
+  return {
+    incidentId, flowPage: restored?.flowPage ?? 0, reviewPage: 0,
+    selectedFlow: null, proofNumber: null,
+    focusTrackedFlow: restored?.flowNumber != null,
+  };
 }
 
-function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDraftChange, onReviewSaved, detailPanel }) {
+function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDraftChange, onReviewSaved,
+  detailPanel, investigation, incidentPage, onTraceFlow }) {
   const incidentId = summary.incident_id;
-  const [savedView, setView] = useState(() => incidentView(incidentId));
+  const [savedView, setView] = useState(() => incidentView(incidentId, investigation));
   const [previousDetail, setPreviousDetail] = useState(null);
+  const focusedFallback = useRef(null);
   const view = savedView.incidentId === incidentId ? savedView : incidentView(incidentId);
   if (view !== savedView) {
     setView(view);
@@ -255,11 +265,29 @@ function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDr
   const loadedDetail = currentDetail ?? (previousDetail?.incident_id === incidentId ? previousDetail : null);
   const incident = loadedDetail ?? summary;
   const inspectedFlow = selectedFlow ?? proof.data?.rows[0];
+  const trackedFlowNumber = investigation?.incidentId === incidentId ? investigation.flowNumber : null;
+  const focusTrackedFlow = view.focusTrackedFlow && trackedFlowNumber != null;
+  const firstFlow = flows.data?.rows[0];
   const canReview = Boolean(results.job_id && getAuthHeaders?.().Authorization);
   const signalCounts = Object.entries(incident.signals ?? {}).filter(([, value]) => value > 0);
   const showPrimary = hasPrimaryModel(results);
+
+  useEffect(() => {
+    if (!focusTrackedFlow || focusedFallback.current === trackedFlowNumber || flows.loading || detail.loading ||
+      flows.data?.rows.some((row) => row.flow_number === trackedFlowNumber)) return;
+    const panel = detailPanel.current;
+    if (!panel) return;
+    const proofButton = panel.querySelector('[data-proof-flow-number="' + trackedFlowNumber + '"]');
+    (proofButton ?? panel).focus();
+    focusedFallback.current = trackedFlowNumber;
+  }, [focusTrackedFlow, trackedFlowNumber, flows.data, flows.loading, detail.loading, detailPanel]);
+
   function updateView(change) {
     setView((current) => current.incidentId === incidentId ? { ...current, ...change } : current);
+  }
+
+  function traceFlow(flow) {
+    onTraceFlow(flow, { incidentId, incidentPage, flowPage });
   }
 
   return (
@@ -286,16 +314,27 @@ function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDr
         )}
       </section>
       <RelatedEvents events={incident.events} links={incident.event_links} proof={proof} proofNumber={proofNumber}
-        onInspectSharedFlow={(number) => updateView({ proofNumber: number, selectedFlow: null })} />
+        trackedFlowNumber={trackedFlowNumber}
+        onInspectSharedFlow={(number) => updateView({ proofNumber: number, selectedFlow: null, focusTrackedFlow: false })} />
       <section className="incident-flow-evidence analyst-evidence-surface" aria-labelledby="incident-flows-title">
         <EvidenceArrival identity={flows.data ? `${incidentId}:${flowPage}` : null} />
-        <h3 id="incident-flows-title"><Layers size={17} aria-hidden="true" /> Flow evidence</h3>
+        <div className="incident-evidence-heading">
+          <h3 id="incident-flows-title"><Layers size={17} aria-hidden="true" /> Flow evidence</h3>
+          {onTraceFlow && firstFlow?.flow_number != null && (
+            <button type="button" className="inspect-flow-btn incident-trace-button" data-cursor="inspect"
+              aria-label={"Trace in Replay · " + flowLabel(firstFlow)} onClick={() => traceFlow(firstFlow)}>
+              <Clock3 size={15} aria-hidden="true" /> Trace in Replay
+              <span className="incident-trace-flow" aria-hidden="true">· {flowLabel(firstFlow)}</span>
+            </button>
+          )}
+        </div>
         <RequestState request={flows} label="incident flows" />
         <div aria-busy={flows.loading} data-evidence-ready={Boolean(flows.data)}>
           <FlowTable rows={flows.data?.rows ?? []} start={flowPage * FLOW_PAGE_SIZE} fullCapture ready={Boolean(flows.data)}
-            onInspect={(flow) => updateView({ selectedFlow: flow, proofNumber: null })} showPrimary={showPrimary} inspectedFlow={inspectedFlow} />
+            onInspect={(flow) => updateView({ selectedFlow: flow, proofNumber: null, focusTrackedFlow: false })} showPrimary={showPrimary}
+            inspectedFlow={inspectedFlow} trackedFlowNumber={trackedFlowNumber} focusTrackedFlow={focusTrackedFlow} />
           <PageControls label="incident evidence" noun="linked flows" page={flowPage} pageSize={FLOW_PAGE_SIZE}
-            total={flows.data?.total ?? null} onChange={(page) => updateView({ flowPage: page })} keepControls />
+            total={flows.data?.total ?? null} onChange={(page) => updateView({ flowPage: page, focusTrackedFlow: false })} keepControls />
         </div>
       </section>
       <section className="incident-feedback" aria-labelledby="incident-feedback-title">
@@ -313,15 +352,18 @@ function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDr
         <ReviewHistory incident={currentDetail} page={reviewPage} onPageChange={(page) => updateView({ reviewPage: page })} />
       </section>
       {inspectedFlow && <FlowInspector flow={inspectedFlow} provenance={results.evidence_summary?.provenance} showPrimary={showPrimary}
+        onTrace={onTraceFlow && inspectedFlow.flow_number != null ? () => traceFlow(inspectedFlow) : undefined}
         onClose={() => updateView({ selectedFlow: null, proofNumber: null })} />}
     </section>
   );
 }
 
-function CaptureIncidents({ results, apiBase, getAuthHeaders, initialReview, getReviewDraft, onReviewDraftChange }) {
-  const [page, setPage] = useState(initialReview?.page ?? 0);
-  const [selection, setSelection] = useState(initialReview?.incidentId ?? null);
+function CaptureIncidents({ results, apiBase, getAuthHeaders, initialReview, getReviewDraft, onReviewDraftChange,
+  investigation, onTraceFlow }) {
+  const [page, setPage] = useState(investigation?.incidentPage ?? initialReview?.page ?? 0);
+  const [selection, setSelection] = useState(investigation?.incidentId ?? initialReview?.incidentId ?? null);
   const [previousIncident, setPreviousIncident] = useState(null);
+  const [restoring, setRestoring] = useState(Boolean(investigation));
   const detailPanel = useRef(null);
   const summary = results.evidence_summary.incidents;
   const list = useEvidencePage(analysisPath(apiBase, results, "incidents", {
@@ -335,6 +377,7 @@ function CaptureIncidents({ results, apiBase, getAuthHeaders, initialReview, get
 
   function selectIncident(incidentId) {
     setSelection(incidentId);
+    setRestoring(false);
     requestAnimationFrame(() => detailPanel.current?.focus());
   }
 
@@ -349,8 +392,9 @@ function CaptureIncidents({ results, apiBase, getAuthHeaders, initialReview, get
       </section>
       <div className="incident-workspace-body">
         <IncidentList request={list} selectedId={selected?.incident_id} onSelect={selectIncident} page={page}
-          onPageChange={(next) => { setPage(next); setSelection(null); }} />
+          onPageChange={(next) => { setPage(next); setSelection(null); setRestoring(false); }} />
         {selected && <IncidentDetail summary={selected} results={results} apiBase={apiBase} detailPanel={detailPanel}
+          investigation={restoring ? investigation : null} incidentPage={page} onTraceFlow={onTraceFlow}
           getAuthHeaders={getAuthHeaders} draft={getReviewDraft(selected.incident_id)}
           onDraftChange={(draft) => onReviewDraftChange(selected.incident_id, { ...draft, page })} onReviewSaved={list.retry} />}
       </div>
@@ -358,10 +402,12 @@ function CaptureIncidents({ results, apiBase, getAuthHeaders, initialReview, get
   );
 }
 
-export default function IncidentWorkspace({ results, apiBase = "", getAuthHeaders, onChooseCapture, initialReview, getReviewDraft, onReviewDraftChange }) {
+export default function IncidentWorkspace({ results, apiBase = "", getAuthHeaders, onChooseCapture, initialReview,
+  getReviewDraft, onReviewDraftChange, investigation, onTraceFlow }) {
   if (results?.analysis_id && results.evidence_summary?.incidents) {
     return <CaptureIncidents key={results.analysis_id} results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders}
-      initialReview={initialReview} getReviewDraft={getReviewDraft} onReviewDraftChange={onReviewDraftChange} />;
+      initialReview={initialReview} getReviewDraft={getReviewDraft} onReviewDraftChange={onReviewDraftChange}
+      investigation={investigation} onTraceFlow={onTraceFlow} />;
   }
   return (
     <section className="forensics-card evidence-empty">

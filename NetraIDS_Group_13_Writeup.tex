@@ -1,0 +1,265 @@
+\documentclass[11pt,a4paper]{article}
+
+% Keep NetraIDS_Slide_7_Incident_Evidence.png beside this source
+% to include the local demo screenshot when compiling the report.
+\usepackage[margin=22mm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{NetraBlue}{HTML}{006AAE}
+\definecolor{NetraNavy}{HTML}{15283D}
+\hypersetup{
+  pdftitle={NetraIDS - Project Progress Write-up},
+  pdfauthor={Group 13, Techno Main Salt Lake}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.18}
+\raggedbottom
+
+\begin{document}
+
+\thispagestyle{empty}
+{\large\textbf{Techno Main Salt Lake, Kolkata -- 700091}\par}
+Department of Computer Science and Engineering (Cyber Security)
+
+\vspace{9mm}
+{\color{NetraBlue}\rule{\linewidth}{1.2pt}}
+
+\vspace{4mm}
+{\color{NetraNavy}\Huge\bfseries NetraIDS\par}
+\vspace{2mm}
+{\LARGE Hybrid Network Intrusion Detection and Evidence Review\par}
+\vspace{2mm}
+{\large Project Progress Write-up\par}
+
+\vspace{5mm}
+\textbf{Problem statement title}\\
+Tracing Suspicious Network Activity in Large Traffic Captures
+
+\textbf{Group number} \quad 13 \hfill \textbf{Mentor} \quad Dr.\ Somrita Saha
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Team member} & \textbf{Roll number} \\
+\midrule
+Md Anas Mustafa & 13031723029 \\
+Md Sahabaj Ansari & 13031723030 \\
+Md Sharim Alam & 13031723031 \\
+Piyush Prasad & 13031723036 \\
+\bottomrule
+\end{tabular}
+
+\vspace{5mm}
+{\large\bfseries Project in brief}
+
+NetraIDS is a working prototype for investigating recorded network traffic. A user uploads a packet capture or a compatible table of network flows. The system analyzes the traffic and presents findings in a browser. An analyst can open an incident, see why the system grouped the flows, inspect the individual records, and revisit the minute in which they were observed.
+
+The project combines a React frontend, a Python analysis service, and several machine learning models. We also built and tested a common procedure for comparing models. The research training set contains 900,000 flows drawn from two source collections. The existing detector remains in use while the newer models are studied.
+
+The classroom demo focuses on the frontend. This write-up also explains the service behind it, the model experiments, and the work planned to validate the newer models on independent captures.
+
+\vfill
+1 December 2026
+
+\newpage
+\section{Problem and objectives}
+
+A network recording can contain thousands of communication records. A list of alerts can tell an analyst where to start, but investigating an alert also requires knowing \emph{which records contributed, why they were grouped, and when they occurred}. NetraIDS links these details so the analyst can follow the evidence from the summary to the original flow record.
+
+The project has three objectives. The first is to bring recorded traffic from different supported file types into one analysis workflow. The second is to make the findings easy to investigate. The third is to compare detection models using clearly defined data splits and measures that reflect missed attacks and false alerts.
+
+\section{How an uploaded capture is analyzed}
+
+\textbf{A packet capture (PCAP)} is a recording of individual packets. \textbf{A flow} summarizes a communication between endpoints over a period of time. It can include the duration, the number of packets, and how many bytes traveled in each direction. A compatible \textbf{flow CSV} already contains these summaries.
+
+\begin{center}
+\fbox{\strut Upload} \(\longrightarrow\)
+\fbox{\strut Prepare flows} \(\longrightarrow\)
+\fbox{\strut Score traffic} \(\longrightarrow\)
+\fbox{\strut Review evidence}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Accept the file.} The Captures screen accepts a compatible flow CSV or recorded PCAP. The service creates a private analysis job and sends the job's progress to the browser. The current upload limits are 64 MiB and 100,000 flows per analysis.
+  \item \textbf{Prepare the flow records.} The offline converter derives flow features from a PCAP. For a CSV, the service checks the columns and measurements that the detector expects. It standardizes supported names and units and puts usable display timestamps into UTC. The evidence view keeps missing observations distinguishable from measured values such as a packet count of zero.
+  \item \textbf{Score each flow.} The service calculates model predictions and anomaly signals. It also checks for patterns across related flows, such as an unusual burst of activity. Each signal has its own meaning and is displayed separately.
+  \item \textbf{Organize the findings.} The service stores indexed flow and incident evidence for the completed job. Related flows are grouped using recorded evidence such as the same source and destination in a short time window. The group keeps the reason and links back to the contributing rows.
+  \item \textbf{Review or export.} The browser shows the findings, replay windows, and available evaluation results. The analyst can export the scored flow CSV or a summary of incidents for later review.
+\end{enumerate}
+
+The \textbf{React and Vite} frontend presents the workspace. The \textbf{Python and FastAPI} service manages uploads, analysis jobs, and evidence requests. The models use \textbf{scikit-learn}, and \textbf{SQLite} makes completed flow records and incidents searchable. The browser can reconnect to an active analysis after a refresh. A backend restart expires the analysis session.
+
+\newpage
+\section{What the analyst sees}
+
+\begin{itemize}
+  \item \textbf{Captures} shows file selection, analysis progress, and the summary after a job finishes. The animated detection pipeline explains the journey from capture to evidence. Keyboard navigation and reduced motion support the same workflow.
+  \item \textbf{Incidents and Flow evidence} show why related flows were grouped. The analyst can select \textbf{Inspect} to see a specific flow's measurements and signals. The analyst can record a review outcome and an optional note on the incident.
+  \item \textbf{Replay} shows recorded traffic in UTC minute windows. Moving to another minute updates the associated counts and evidence. Returning to an earlier minute retrieves the same saved records. Flows with missing timestamps remain available in \textbf{Flow evidence}.
+  \item \textbf{Evaluation} shows the model comparison, decision thresholds, and the number of flows each result represents. When a capture has usable labels, the view also shows how the predictions compare with those labels.
+\end{itemize}
+
+\IfFileExists{NetraIDS_Slide_7_Incident_Evidence.png}{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\linewidth]{NetraIDS_Slide_7_Incident_Evidence.png}
+    \caption{Incident detail from a local NetraIDS run. The grouping reason appears above the two linked flow records and their \textbf{Inspect} controls.}
+  \end{figure}
+}{}
+
+\textbf{Example from the demo.}
+Two flagged flows shared the same source and destination address pair within one UTC minute. Both had a statistical anomaly flag. Random Forest classified them as benign. The interface shows those signals side by side so the analyst can see exactly what prompted the review.
+
+\newpage
+\section{Detection and model development}
+
+\subsection{Why the detector is hybrid}
+
+The current detector uses more than one kind of evidence. \textbf{Random Forest}, a collection of decision trees, predicts a traffic class using patterns learned from labeled examples \cite{breiman2001}. \textbf{Isolation Forest} flags flow statistics that are unusual compared with the traffic used to fit it \cite{liu2008}. A separate \textbf{binary classifier} scores whether traffic resembles an attack. \textbf{Behavioral rules} look for patterns across several flows, such as a busy source contacting many destination ports.
+
+A decision cutoff decides when a score is high enough to raise a flag. The system saves the versions of the models and cutoffs used for a job. It also shows model disagreement and records where a signal lacks the data it needs. A flag is a reason to inspect the evidence.
+
+\subsection{Building a larger research dataset}
+
+We reviewed 11 dataset variants and used two source collections in the pooled study: CIC-IDS2017 and CSE-CIC-IDS2018 \cite{sharafaldin2018,cse2018}. Prior work identified flow construction and labeling problems in intrusion-detection datasets \cite{engelen2021}. We checked measurements, removed duplicates during training preparation, mapped labels to a common form, and recorded the original recording group.
+
+For the study we used seven shared measurements: flow duration, forward and backward packet counts, forward and backward payload byte totals, packet rate, and payload byte rate. The research models use this shared set. The original detector uses its own previously established feature set.
+
+\begin{center}
+\begin{tabular}{@{}p{0.24\linewidth}r p{0.55\linewidth}@{}}
+\toprule
+\textbf{Dataset part} & \textbf{Flows} & \textbf{How we used it} \\
+\midrule
+Training & 900,000 & Fit the models using eligible flows from the two source collections. \\
+Calibration & 458,527 & Choose alert cutoffs using a separate recording day. \\
+Development test & 702,891 & Compare frozen models on flows from another recorded day. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The 900,000-flow training cohort is about 5.5 times the 163,315 flows used to fit the historical deployed Random Forest. We kept whole recording days together when forming the splits. This reduces the risk of judging a model on traffic closely related to its own training examples. Preprocessing was fitted on training data. Model cutoffs were then chosen on the calibration recording and carried over to the development test.
+
+\subsection{Models compared}
+
+The comparison includes Random Forest, Isolation Forest, Linear Regression with a cutoff, Logistic Regression, a feed-forward neural network, and Boosted Trees. An \textbf{always-benign baseline} labels every flow as normal. The dashboard's \textbf{Current capture} view can compare these research artifacts with the deployed primary detector on the same eligible flows. For an unlabeled capture, it presents prediction counts. Measured accuracy requires usable ground-truth labels.
+
+\newpage
+\section{What we tested and learned}
+
+\subsection{Application results}
+
+\begin{center}
+\begin{tabular}{@{}p{0.29\linewidth}p{0.66\linewidth}@{}}
+\toprule
+\textbf{Check} & \textbf{Observed result} \\
+\midrule
+Labeled demo CSV & A 4,096-flow file completed analysis and produced measured comparisons for the deployed primary and the seven research entries. \\
+Recorded PCAP & Offline conversion of the benign test capture produced 650 flows. The app displayed predictions for those flows. \\
+Incident and replay & The browser opened linked evidence from the incident and reproduced a minute's saved evidence when returning to it. \\
+Interface checks & Chrome checks covered keyboard controls, compact touch layout, and reduced motion. Separate deployment checks exercised upload, feed import, and redacted export. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Research results}
+
+\textbf{Accuracy} is the share of labeled predictions that are correct. \textbf{Attack recall} is the share of labeled attack flows that the model catches. \textbf{Benign false-alert rate} is the share of labeled normal flows that it incorrectly flags. On the calibration recording, the always-benign baseline scored \textbf{99.517\% accuracy} and caught \textbf{zero of 2,216 attack flows}. This is why we report recall and false alerts alongside accuracy.
+
+We set a calibration goal of at least 10\% attack recall with at most 0.1\% false alerts on benign traffic. None of the new candidates met both requirements. The development test used the saved cutoffs to show how the candidates behaved on a different recording day.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Selected development results} & \textbf{Attack recall} & \textbf{Benign false-alert rate} \\
+\midrule
+Boosted Trees & 28.222\% & 0.086\% \\
+Neural network & 27.888\% & 0.055\% \\
+Random Forest & 28.095\% & 0.102\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These figures describe one development recording day. Most of the Boosted Trees detections on that day were DDoS flows. At the same 900,000-flow training size, pooling two sources raised Random Forest recall by about 0.9 percentage points in this test, and both full-size runs exceeded the false-alert target. Independent confirmation of the newer models is pending. The reserved dataset needs verified feature definitions and a reliable map back to its original recordings before it can be used for that test.
+
+An earlier release was tested separately on 457,044 labeled flows from the ASEADOS-SDN-IoT dataset. Its two deployed classifiers caught zero attack flows at their saved cutoffs. That result motivates the project to measure performance on traffic from different networks before changing the deployed detector.
+
+\newpage
+\section{Engineering work and next steps}
+
+\subsection{Features completed around the analyst workflow}
+
+We added bounded background jobs, upload recovery, cancellation, readiness checks, and deployment tests. For an authorized operator, the app can import a finalized CSV from a read-only feed and export a redacted incident summary for a security monitoring system. The summary omits network endpoints, individual flow records, and review notes. Repeating the same export is checked for duplicates.
+
+The model management tools can monitor changes in the input data, run a challenger alongside the active detector, and record model changes and rollbacks. A challenger can score traffic in \emph{shadow mode} while the existing detector continues to supply the findings. Promoting a new primary is subject to the project's evaluation checks.
+
+The project runs locally and has a hosted Vercel demonstration with access-key sign-in. The Phase 23 research snapshot records the exact source, data splits, fitted artifacts, and evaluation outputs used in the study. A separate working paper has been drafted for author review.
+
+\subsection{Major challenges and responses}
+
+\begin{itemize}
+  \item \textbf{Comparable inputs.} Two exporters can give similar column names to measurements with different units or meanings. We added explicit feature definitions, data checks, and tests on equivalent input examples.
+  \item \textbf{Traceability and timing.} We needed an incident to lead to its exact flow records and a replay action to load the selected minute's evidence. We linked the records and tested the interaction in the browser.
+  \item \textbf{Fair model selection.} A high accuracy score can hide missed attacks. We fitted models on training data, chose cutoffs on a separate recording, and compared recall and false alerts on the same eligible evaluation flows.
+\end{itemize}
+
+\subsection{Next steps}
+
+\begin{enumerate}
+  \item Qualify additional independently recorded, labeled captures and document their flow features and recording boundaries.
+  \item Choose a candidate and fix its alert cutoff on calibration data before the independent test. Apply the same model and cutoff to the qualified independent captures, and report results by attack type and across recording groups.
+  \item Use the evidence to decide whether a new primary detector meets the promotion criteria, then update the demonstration and reproducibility record.
+  \item Refine the research manuscript with the mentor, including which results reproduced and where the detector still needs improvement.
+\end{enumerate}
+
+\newpage
+\section*{Where to check the project evidence}
+
+These files are in the NetraIDS project repository.
+
+\begin{center}
+\begin{tabular}{@{}p{0.39\linewidth}p{0.56\linewidth}@{}}
+\toprule
+\textbf{Project record} & \textbf{What to look for} \\
+\midrule
+\path{docs/roadmap.md} & Work completed from the first dashboard through the Phase 23 snapshot. \\
+\path{docs/operator-guide.md} & Steps to analyze a capture and repeat the evidence and replay checks. \\
+\path{docs/phase19-evaluation.md} & The recording groups, models, saved cutoffs, and measured development results. \\
+\path{release/phase23/README.md} & Instructions for verifying the saved source, models, benchmark records, and demo. \\
+\path{research/manuscript.tex} & The working research paper with the experimental design and results. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{thebibliography}{9}
+\small
+
+\bibitem{breiman2001}
+L. Breiman. \emph{Random Forests}. Machine Learning, 2001.
+\href{https://doi.org/10.1023/A:1010933404324}{DOI}.
+
+\bibitem{liu2008}
+F. T. Liu, K. M. Ting, and Z.-H. Zhou. \emph{Isolation Forest}. IEEE ICDM, 2008.
+\href{https://doi.org/10.1109/ICDM.2008.17}{DOI}.
+
+\bibitem{sharafaldin2018}
+I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani.
+\emph{Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization}. ICISSP, 2018.
+\href{https://doi.org/10.5220/0006639801080116}{DOI}.
+
+\bibitem{cse2018}
+Communications Security Establishment and Canadian Institute for Cybersecurity.
+\emph{CSE-CIC-IDS2018}. Registry of Open Data on AWS.
+\href{https://registry.opendata.aws/cse-cic-ids2018/}{Dataset}.
+
+\bibitem{engelen2021}
+G. Engelen, V. Rimmer, and W. Joosen.
+\emph{Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study}.
+IEEE Security and Privacy Workshops, 2021.
+\href{https://doi.org/10.1109/SPW53761.2021.00009}{DOI}.
+\end{thebibliography}
+
+\end{document}

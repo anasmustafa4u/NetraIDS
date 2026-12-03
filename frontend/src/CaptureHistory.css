@@ -1,0 +1,68 @@
+.capture-history {
+  margin-block: 16px;
+  padding: 14px clamp(14px, 2vw, 22px);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.capture-history summary {
+  color: var(--text);
+  font: 650 1.08rem/1.4 var(--sora);
+  cursor: pointer;
+}
+
+.capture-history summary svg {
+  color: var(--accent);
+  margin-inline: 4px;
+  vertical-align: text-bottom;
+}
+
+.capture-history-content { margin-top: 12px; }
+
+.capture-history-toolbar,
+.capture-history-record-header,
+.capture-history-actions,
+.capture-history-confirm,
+.capture-history-retention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.capture-history-toolbar,
+.capture-history-record-header { justify-content: space-between; }
+
+.capture-history-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.capture-history-note, .capture-history-toolbar p { color: var(--text-3); font-size: 0.84rem; }
+.capture-history-error { color: var(--danger); font-size: 0.86rem; }
+
+.capture-history-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-history-record {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.capture-history-record-header h3 { min-width: 0; overflow-wrap: anywhere; font-size: 0.96rem; }
+.capture-history-record-header .capture-history-state { color: var(--accent); font: 600 0.77rem var(--mono); }
+.capture-history-actions { align-items: flex-end; }
+.capture-history-retention label { display: grid; gap: 3px; color: var(--text-3); font-size: 0.8rem; }
+.capture-history-retention input { width: 10rem; }
+.capture-history-confirm { margin-top: 3px; padding: 8px; border: 1px solid var(--border-md); border-radius: var(--radius-xs); }
+.capture-history-confirm p { flex-basis: 100%; overflow-wrap: anywhere; }
+.capture-history-delete { color: var(--danger); }
+
+.capture-upload-retry { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.capture-upload-retry p { width: 100%; color: var(--text-3); font-size: 0.84rem; overflow-wrap: anywhere; }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine, ArrowRight, ChevronLeft, ChevronRight, Clock3, Crosshair, GitCompare, Layers, Search,
 } from "lucide-react";
@@ -258,7 +258,18 @@ function EventTimeline({ apiBase, getAuthHeaders, results, fullCapture, selected
 }
 
 export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, ready = true,
+  trackedFlowNumber, focusTrackedFlow = false,
   showPrimary = rows.some((row) => typeof row.is_primary_model_alert === "boolean") }) {
+  const trackedButton = useRef(null);
+  const focusedFlow = useRef(null);
+  const linkedRowReady = focusTrackedFlow && ready && rows.some((row) => row.flow_number === trackedFlowNumber);
+  useEffect(() => {
+    const button = trackedButton.current;
+    if (!linkedRowReady || !button || focusedFlow.current === trackedFlowNumber) return;
+    focusedFlow.current = trackedFlowNumber;
+    button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    button.focus({ preventScroll: true });
+  }, [linkedRowReady, trackedFlowNumber]);
   return (
     <div className="data-table-wrap" role="region" aria-label={fullCapture ? "Flow matches" : "Flow preview"} tabIndex={0}>
       <table className="forensics-table evidence-flow-table">
@@ -280,8 +291,10 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
             const behaviors = BEHAVIORS.filter(([flag]) => row[flag]).map(([, label]) => label);
             const flowName = flowLabel(row);
             const inspected = inspectedFlow === row || (row.flow_number != null && row.flow_number === inspectedFlow?.flow_number);
+            const tracked = trackedFlowNumber != null && row.flow_number === trackedFlowNumber;
             return (
-              <tr key={row.flow_number ?? `${row.flow_identifier ?? "flow"}-${start + index}`} data-inspected={inspected || undefined}>
+              <tr key={row.flow_number ?? `${row.flow_identifier ?? "flow"}-${start + index}`} data-inspected={inspected || undefined}
+                data-flow-number={row.flow_number} data-tracked={tracked || undefined}>
                 <td>
                   <strong>{flowName}</strong>
                   <span className="evidence-table-meta">{observed(row.timestamp)}</span>
@@ -306,7 +319,7 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
                 <td>{score == null ? "Unavailable" : `${(score * 100).toFixed(1)}%${matchesSignal(row, "binary") ? " · Flagged" : ""}`}</td>
                 <td>{[...(row.is_anomaly ? ["Anomaly"] : []), ...behaviors].join(", ") || "No flag"}</td>
                 <td>
-                  <button type="button" className="inspect-flow-btn" data-cursor="inspect"
+                  <button type="button" className="inspect-flow-btn" data-cursor="inspect" ref={tracked ? trackedButton : undefined}
                     aria-label={`Inspect ${flowName}`} aria-haspopup="dialog" onClick={() => onInspect(row)}>Inspect</button>
                 </td>
               </tr>
@@ -319,7 +332,7 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
   );
 }
 
-function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onExport }) {
+function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onExport, trackedFlowNumber, onTraceFlow }) {
   const fullCapture = Boolean(results.evidence_summary && results.analysis_id);
   const showPrimary = hasPrimaryModel(results);
   const signals = SIGNALS.filter(([value]) => value !== "primary" || showPrimary);
@@ -329,10 +342,14 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
   const [page, setPage] = useState(0);
   const [selectedFlow, setSelectedFlow] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [linkedOnly, setLinkedOnly] = useState(trackedFlowNumber != null && initialSignal === "all");
   const tableTitle = useRef(null);
   const start = page * PAGE_SIZE;
 
-  const flowUrl = fullCapture ? analysisPath(apiBase, results, "flows", {
+  const flowUrl = fullCapture ? analysisPath(apiBase, results, "flows", linkedOnly ? {
+    flow_number: trackedFlowNumber,
+    limit: 1,
+  } : {
     limit: PAGE_SIZE,
     offset: start,
     signal,
@@ -349,6 +366,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
   const arrival = fullCapture ? (flowReady ? flowUrl : null) : JSON.stringify([signal, query, page]);
 
   function filterToEvent(event) {
+    setLinkedOnly(false);
     setSelectedEvent(event);
     setSignal("all");
     setQuery("");
@@ -358,6 +376,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
   }
 
   function filterToComparison(comparison) {
+    setLinkedOnly(false);
     setSelectedEvent(null);
     setSignal(comparison);
     setQuery("");
@@ -380,6 +399,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
         </div>
         <form className="table-filter-bar evidence-search" onSubmit={(event) => {
           event.preventDefault();
+          setLinkedOnly(false);
           setPage(0);
           setQuery(queryInput.trim());
         }}>
@@ -391,6 +411,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
           <label>
             Detector signal
             <select className="forensics-filter-select" value={signal} onChange={(event) => {
+              setLinkedOnly(false);
               setSignal(event.target.value);
               setPage(0);
             }}>
@@ -415,24 +436,37 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
             }}>Clear event</button>
           </div>
         )}
+        {linkedOnly && (
+          <div className="evidence-active-filter">
+            <span>Linked flow · {trackedFlowNumber.toLocaleString()}</span>
+            <button className="inspect-flow-btn" type="button" onClick={() => {
+              setLinkedOnly(false);
+              setSignal("all");
+              tableTitle.current?.focus();
+            }}>Browse all flows</button>
+          </div>
+        )}
         {fullCapture && <RequestState request={request} label="flow evidence" />}
         <div aria-busy={fullCapture && request.loading} data-evidence-ready={flowReady}>
           <FlowTable rows={rows} start={start} fullCapture={fullCapture} onInspect={setSelectedFlow} showPrimary={showPrimary}
-            inspectedFlow={selectedFlow} ready={flowReady} />
+            inspectedFlow={selectedFlow} ready={flowReady} trackedFlowNumber={trackedFlowNumber} focusTrackedFlow={linkedOnly} />
           <PageControls label={fullCapture ? "flows" : "preview"} noun={fullCapture ? "matching flows" : "matching preview flows"}
             page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} keepControls />
         </div>
       </section>
       {selectedFlow && <FlowInspector flow={selectedFlow} provenance={results.evidence_summary?.provenance} showPrimary={showPrimary}
-        onClose={() => setSelectedFlow(null)} />}
+        onClose={() => setSelectedFlow(null)}
+        onTrace={onTraceFlow && selectedFlow.flow_number != null ? () => onTraceFlow(selectedFlow) : undefined} />}
     </div>
   );
 }
 
-export default function FlowEvidence({ results, initialSignal, apiBase = "", getAuthHeaders, onExport, onChooseCapture }) {
+export default function FlowEvidence({ results, initialSignal, apiBase = "", getAuthHeaders, onExport, onChooseCapture,
+  trackedFlowNumber, onTraceFlow }) {
   if (results) {
     return <CaptureEvidence key={`${results.analysis_id}-${initialSignal}`} results={results}
-      initialSignal={initialSignal} apiBase={apiBase} getAuthHeaders={getAuthHeaders} onExport={onExport} />;
+      initialSignal={initialSignal} apiBase={apiBase} getAuthHeaders={getAuthHeaders} onExport={onExport}
+      trackedFlowNumber={trackedFlowNumber} onTraceFlow={onTraceFlow} />;
   }
 
   return (

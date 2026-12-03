@@ -1,0 +1,68 @@
+.investigation-trail {
+  margin-bottom: 18px;
+  padding: clamp(13px, 2vw, 20px);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 100% 0%, var(--accent-dim), transparent 65%), var(--surface);
+}
+
+.investigation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.investigation-heading h2 { font: 650 1.1rem/1.35 var(--sora); }
+.investigation-heading p { color: var(--text-3); overflow-wrap: anywhere; }
+.investigation-heading > div { min-width: 0; }
+.investigation-clear { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.investigation-trail ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.investigation-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.investigation-step:hover:not(:disabled), .investigation-step[aria-current="step"] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.investigation-step:disabled { color: var(--text-3); cursor: default; }
+.investigation-step-icon { display: grid; padding: 7px; border-radius: var(--radius-xs); background: var(--accent-dim); color: var(--accent); }
+.investigation-step-copy { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.investigation-step-copy > span { font-size: 0.8rem; color: var(--text-3); }
+.investigation-step-arrow { color: var(--accent); }
+.investigation-status p, .investigation-error { margin-top: 10px; color: var(--text-2); }
+.investigation-error button { margin-inline-start: 4px; }
+
+.evidence-flow-table tr[data-tracked="true"] > td { background: var(--accent-dim); }
+.evidence-flow-table tr[data-tracked="true"] > td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.evidence-flow-table .inspect-flow-btn { scroll-margin-top: 7rem; }
+.flow-inspector-trace { display: inline-flex; align-items: center; gap: 7px; justify-self: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  .investigation-step { transition: none; }
+}

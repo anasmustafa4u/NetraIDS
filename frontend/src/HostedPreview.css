@@ -1,0 +1,27 @@
+.hosted-preview-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.15rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.hosted-preview-nav a {
+  color: var(--text-2);
+  font-weight: 600;
+  line-height: 2.75rem;
+  text-underline-offset: 0.25em;
+}
+
+.hosted-preview-nav a:hover { color: var(--accent); }
+
+.hosted-preview-notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.hosted-preview-notice strong { color: var(--accent); margin-right: 0.4rem; }
+.hosted-preview #research-benchmark { scroll-margin-top: 8.5rem; margin-bottom: 3rem; }

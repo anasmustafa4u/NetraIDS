@@ -129,12 +129,39 @@ class ReplayApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self._read(f"{root}/windows/0"), early)
         self.assertEqual(self.detector.calls, 1)
 
+    async def test_flow_position_follows_replay_order_and_distinguishes_unavailable_time(self):
+        base, _ = await self._upload()
+        root = f"{base}/replay"
+        for index, ordered in enumerate(([4, 2, 5], [6, 1])):
+            for offset, flow_number in enumerate(ordered):
+                with self.subTest(flow_number=flow_number):
+                    position = await self._read(f"{root}/position", params={"flow_number": flow_number})
+                    window = await self._read(f"{root}/windows/{index}", params={
+                        "flow_limit": 1, "flow_offset": offset,
+                    })
+                    self.assertEqual(position, {
+                        "flow_number": flow_number,
+                        "window_index": index,
+                        "flow_offset": offset,
+                        "start": window["window"]["start"],
+                    })
+                    self.assertEqual(window["flows"]["rows"][0]["flow_number"], flow_number)
+
+        untimed = await self._read(f"{root}/position", params={"flow_number": 3})
+        self.assertEqual(untimed, {
+            "flow_number": 3, "window_index": None, "flow_offset": None, "start": None,
+        })
+        missing = await self.client.get(f"{root}/position", params={"flow_number": 7}, headers=self.headers)
+        self.assertEqual(missing.status_code, 404, missing.text)
+        self.assertEqual(self.detector.calls, 1)
+
     async def test_managed_replay_is_private_and_feedback_does_not_change_history(self):
         other = await issue_job_session(self, self.client)
         base, _ = await self._upload()
         replay_path = f"{base}/replay"
         window_path = f"{replay_path}/windows/0"
-        for path in (replay_path, window_path):
+        position_path = f"{replay_path}/position?flow_number=2"
+        for path in (replay_path, window_path, position_path):
             with self.subTest(path=path):
                 self.assertEqual((await self.client.get(path)).status_code, 401)
                 self.assertEqual((await self.client.get(path, headers=other)).status_code, 404)
@@ -166,6 +193,9 @@ class ReplayApiTests(unittest.IsolatedAsyncioTestCase):
             (f"{root}/windows/0", {"flow_limit": 0}),
             (f"{root}/windows/0", {"event_limit": 0}),
             (f"{root}/windows/0", {"incident_offset": -1}),
+            (f"{root}/position", {}),
+            (f"{root}/position", {"flow_number": 0}),
+            (f"{root}/position", {"flow_number": 2_147_483_648}),
         ):
             with self.subTest(path=path, params=params):
                 response = await self.client.get(path, params=params, headers=self.headers)
@@ -180,7 +210,7 @@ class ReplayApiTests(unittest.IsolatedAsyncioTestCase):
             with closing(sqlite3.connect(path)) as db, db:
                 db.execute("DROP TABLE replay_members")
                 db.execute("DROP TABLE replay_windows")
-        for path in ("replay", "replay/windows/0"):
+        for path in ("replay", "replay/windows/0", "replay/position?flow_number=2"):
             with self.subTest(path=path):
                 response = await self.client.get(f"{base}/{path}", headers=self.headers)
                 self.assertEqual(response.status_code, 409, response.text)

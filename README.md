@@ -143,7 +143,7 @@ done
 docker compose up --build --wait
 ```
 
-Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `netra-data` volume. The API runs one worker. Capture sessions and their evidence expire on restart. Export any results you need while the session is active.
+Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `netra-data` volume. The API runs one worker. To keep private capture results on the same volume across a restart, enable durable mode. [Durable capture history](docs/operator-guide.md#durable-capture-history)
 
 | Endpoint | Use |
 | --- | --- |
@@ -239,7 +239,7 @@ Use **Promote shadow model** or **Roll back active model** with a reason to chan
 
 The dashboard shows upload progress, queue status, and the current analysis step. You can keep browsing while a job runs. **Cancel analysis** stops queued work immediately and requests cancellation for running work. PCAP conversion can be stopped directly. Model inference finishes its current step before the cancellation is applied and its files are removed.
 
-The API accepts up to five active jobs, including uploads, and runs one analysis at a time. A browser session can have two active jobs. New captures start with a private session token, and the same token is required for status, evidence, and CSV exports. The browser can reconnect to an accepted upload or sample after a refresh or when the server's acceptance response was lost. Results expire after one hour, and restarting the API clears its sessions and jobs. Run the job service with a single API worker for this local workflow.
+The API accepts up to five active jobs, including uploads, and runs one analysis at a time. A browser session can have two active jobs. New captures start with a private session token, and the same token is required for status, evidence, and CSV exports. The browser can reconnect to an accepted upload or sample after a refresh or when the server's acceptance response was lost. Results expire after one hour by default. Enable durable mode to reopen them from Capture history after a restart, change their retention, or resume an interrupted submission. Run the job service with a single API worker. [Durable capture history](docs/operator-guide.md#durable-capture-history)
 
 API clients create a private session with `POST /jobs/session` and send the returned token as `Authorization: Bearer <session>`. Upload the raw file body to `POST /jobs?filename=<name>&submission_id=<uuid>`. Save the submission UUID before sending the file and use `GET /jobs/submissions/<uuid>` with the same session to recover the job when the response is interrupted. Reusing the UUID for the same upload returns the existing job after acceptance. Use `/jobs/<job_id>` and its subroutes for progress, evidence, and downloads. The former synchronous `/analyze*` routes and UUID-only `/analyses/*` and `/download/*` routes return HTTP 410.
 

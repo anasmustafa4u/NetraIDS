@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const FINISHED = new Set(["completed", "failed", "canceled", "expired"]);
 const UNAVAILABLE = new Set(["failed", "canceled", "expired"]);
+const IDLE = new Set([...FINISHED, "interrupted"]);
 const REQUEST_TIMEOUT = 15_000;
 const UNCERTAIN_SUBMISSION_STATUS = new Set([408, 409]);
 const MISSING_SUBMISSION_CHECKS = 2;
@@ -59,6 +60,7 @@ async function request(apiUrl, path, options, readResponse) {
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   const response = await fetch(`${apiUrl}${path}`, { ...options, signal });
   if (!response.ok) throw requestError(response.status, await response.json().catch(() => null));
+  if (response.status === 204) return null;
   return readResponse ? readResponse(response) : response.json();
 }
 
@@ -142,7 +144,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
   const revision = useRef(0);
   const currentJob = useRef(job);
 
-  const busy = Boolean(job && !FINISHED.has(job.state));
+  const busy = Boolean(job && !IDLE.has(job.state));
   const pollId = busy ? job.id : null;
   const pollSubmissionId = busy && !pollId && job.state === "reconnecting" ? job.submissionId : null;
 
@@ -154,6 +156,20 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
   }, [storageKey]);
 
   const getAuthHeaders = useCallback(() => bearer(token), [token]);
+
+  const historyRequest = useCallback(async (path, options = {}) => {
+    if (!token || sessionRef.current?.token !== token) {
+      throw new JobRequestError("This private analysis session is unavailable.", 401);
+    }
+    const data = await request(apiUrl, path, {
+      ...options,
+      headers: { ...options.headers, ...bearer(token) },
+    }, readResponse);
+    if (sessionRef.current?.token !== token) {
+      throw new JobRequestError("This private analysis session is unavailable.", 401);
+    }
+    return data;
+  }, [apiUrl, readResponse, token]);
 
   const publish = useCallback((snapshot, keepPending = false) => {
     const current = currentJob.current;
@@ -175,7 +191,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     }
 
     if (next.state === "completed" && next.result) onComplete(next.result);
-    if (FINISHED.has(next.state)) {
+    if (IDLE.has(next.state)) {
       setCanceling(false);
       setCancelError(null);
       setConnectionLost(false);
@@ -237,7 +253,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
 
     function isCurrent() {
       const active = currentJob.current;
-      return !controller.signal.aborted && active && !FINISHED.has(active.state) && (pollId
+      return !controller.signal.aborted && active && !IDLE.has(active.state) && (pollId
         ? active.id === pollId : !active.id && active.submissionId === pollSubmissionId);
     }
 
@@ -256,7 +272,10 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
         missing = 0;
         setConnectionLost(false);
         const cancelPending = pollSubmissionId && sessionRef.current?.pendingSubmission?.cancelRequested;
-        if (pollId || snapshot.upload_committed || FINISHED.has(snapshot.state)) publish(snapshot);
+        const interrupted = snapshot.state === "interrupted";
+        if (pollId || snapshot.upload_committed || FINISHED.has(snapshot.state) || interrupted) {
+          publish(snapshot, interrupted);
+        }
         if (cancelPending) void cancelAccepted(snapshot);
       } catch (failure) {
         if (!isCurrent() || requestRevision !== revision.current) return;
@@ -287,15 +306,21 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     };
   }, [apiUrl, cancelAccepted, loseJob, pollId, pollSubmissionId, publish, readResponse]);
 
-  async function begin(filename, route, file, operatorToken) {
-    if (submission.current || (currentJob.current && !FINISHED.has(currentJob.current.state))) return;
+  async function begin(filename, route, file, operatorToken, retry) {
+    if (submission.current || (currentJob.current && !IDLE.has(currentJob.current.state))) return;
+    if (retry && !sessionRef.current?.token) {
+      setError({ name: filename, message: "This interrupted upload belongs to an unavailable analysis session." });
+      return;
+    }
     const controller = new AbortController();
     const operation = { controller, submitted: false, sent: false, cancelRequested: false };
     const previous = sessionRef.current?.pendingSubmission;
     const fileSignature = file ? `${file.size}:${file.lastModified}` : null;
     const keyed = !route.startsWith("/jobs/feeds/");
     const pending = keyed ? {
-      id: previous?.route === route && previous.fileSignature === fileSignature ? previous.id : newSubmissionId(),
+      id: retry?.submission_id ?? (
+        previous?.route === route && previous.fileSignature === fileSignature ? previous.id : newSubmissionId()
+      ),
       filename, route, fileSignature,
     } : null;
     const requestRoute = pending ? `${route}${route.includes("?") ? "&" : "?"}submission_id=${encodeURIComponent(pending.id)}` : route;
@@ -351,7 +376,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
       try {
         snapshot = await send(session);
       } catch (failure) {
-        if (failure.status !== 401 || operation.cancelRequested || controller.signal.aborted) throw failure;
+        if (failure.status !== 401 || retry || operation.cancelRequested || controller.signal.aborted) throw failure;
         operation.submitted = false;
         operation.sent = false;
         setSession(null);
@@ -370,7 +395,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     } catch (failure) {
       if (!controller.signal.aborted) {
         if (pending && operation.submitted && (failure.status == null || failure.status >= 500 ||
-            UNCERTAIN_SUBMISSION_STATUS.has(failure.status))) {
+            UNCERTAIN_SUBMISSION_STATUS.has(failure.status) || failure.message === "Upload interrupted.")) {
           setConnectionLost(true);
           publish({ ...local, state: "reconnecting", stage: "reconnecting" }, true);
         } else {
@@ -386,8 +411,13 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     }
   }
 
-  function submit(file) {
-    return begin(file.name, `/jobs?filename=${encodeURIComponent(file.name)}`, file);
+  function submit(file, retry) {
+    if (retry && (retry.submission_source !== "upload" || typeof retry.submission_id !== "string" ||
+        file.name !== retry.filename)) {
+      setError({ name: file.name, message: "Choose the original " + retry.filename + " file to retry this upload." });
+      return;
+    }
+    return begin(file.name, `/jobs?filename=${encodeURIComponent(file.name)}`, file, undefined, retry);
   }
 
   function submitSample(sampleId, name) {
@@ -432,6 +462,30 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     }
   }
 
+  function followJob(snapshot) {
+    if (submission.current || (currentJob.current && !IDLE.has(currentJob.current.state)) ||
+        !snapshot?.id || IDLE.has(snapshot.state)) return;
+    setError(null);
+    publish({ ...snapshot, route: null, submissionId: null });
+  }
+
+  function updateResultRetention(snapshot) {
+    if (currentJob.current?.id !== snapshot.id || currentJob.current.state !== "completed") return;
+    const next = { ...currentJob.current, expires_at: snapshot.expires_at, retention_seconds: snapshot.retention_seconds };
+    currentJob.current = next;
+    setJob(next);
+  }
+
+  function forgetResult(id) {
+    if (currentJob.current?.id === id && IDLE.has(currentJob.current.state)) {
+      revision.current += 1;
+      currentJob.current = null;
+      setJob(null);
+    }
+    const session = sessionRef.current;
+    if (session?.jobId === id) setSession({ ...session, jobId: null });
+  }
+
   const pendingCapture = busy ? { name: job.filename, route: job.route } : null;
   const progress = {
     loaded: upload?.loaded,
@@ -441,5 +495,8 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     cancelError,
     connectionLost,
   };
-  return { job, pendingCapture, busy, progress, error, maxUploadBytes, submit, submitSample, submitFeed, cancel, getAuthHeaders };
+  return {
+    job, pendingCapture, busy, progress, error, maxUploadBytes, submit, submitSample, submitFeed, cancel, getAuthHeaders,
+    hasSession: Boolean(token), historyRequest, followJob, updateResultRetention, forgetResult,
+  };
 }

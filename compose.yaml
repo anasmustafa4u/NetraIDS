@@ -5,6 +5,10 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${NETRA_PORT:-8000}:8000"
+    environment:
+      NETRA_DURABLE_JOBS: ${NETRA_DURABLE_JOBS:-0}
+      NETRA_RESULT_TTL_SECONDS: ${NETRA_RESULT_TTL_SECONDS:-3600}
+      NETRA_MAX_RESULT_TTL_SECONDS: ${NETRA_MAX_RESULT_TTL_SECONDS:-86400}
     read_only: true
     tmpfs:
       - /tmp

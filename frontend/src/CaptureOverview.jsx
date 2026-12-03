@@ -18,7 +18,7 @@ import {
 import { summarizeDetection } from "./detection.mjs";
 import NetworkRadar from "./NetworkRadar.jsx";
 
-export function CaptureHero({ scanning, captureId }) {
+export function CaptureHero({ scanning, captureId, preview = false }) {
   return (
     <section className="hero-header-card" data-motion-surface data-cursor-surface="dark">
       <div className="hero-signal-field" aria-hidden="true">
@@ -31,15 +31,17 @@ export function CaptureHero({ scanning, captureId }) {
           <span className="hero-title-line"><span className="hero-gradient-text">capture analysis</span></span>
         </h1>
         <p className="hero-subtitle">
-          Analyze a capture for known attack classes, statistical anomalies, and unusual network behavior.
+          {preview
+            ? "See how network captures become flow evidence, incidents, and replay."
+            : "Analyze a capture for known attack classes, statistical anomalies, and unusual network behavior."}
         </p>
-        <div className="hero-capabilities" aria-label="Supported file formats">
+        {!preview && <div className="hero-capabilities" aria-label="Supported file formats">
           <span>CSV</span><span>PCAP</span><span>PCAPNG</span><span>PCAP10</span>
-        </div>
+        </div>}
         <div className="hero-actions">
-          <a href="#capture-upload" className="hero-capture-link" data-cursor="scan">
+          {!preview && <a href="#capture-upload" className="hero-capture-link" data-cursor="scan">
             <Upload size={16} aria-hidden="true" /> Analyze a capture
-          </a>
+          </a>}
           <a href="#pipeline-story" className="hero-story-link" data-cursor="scroll">
             Follow the detection pipeline <ArrowDown size={15} aria-hidden="true" />
           </a>

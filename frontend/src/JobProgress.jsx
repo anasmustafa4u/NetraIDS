@@ -5,6 +5,9 @@ const STAGES = {
   submitting: "Submitting capture",
   uploading: "Uploading capture",
   queued: "Waiting in the analysis queue",
+  recovering: "Recovering analysis from saved upload",
+  upload_interrupted: "Upload interrupted",
+  publishing: "Saving the completed evidence",
   running: "Running capture analysis",
   converting: "Extracting flows from the capture",
   reading: "Reading flow records",
@@ -22,7 +25,7 @@ const STAGES = {
   reconnecting: "Reconnecting to analysis",
 };
 
-const TERMINAL = new Set(["completed", "failed", "expired", "canceled"]);
+const TERMINAL = new Set(["completed", "failed", "expired", "canceled", "interrupted"]);
 
 function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`;
@@ -43,7 +46,7 @@ export default function JobProgress({ job, progress = {}, onCancel }) {
   const label = canceling ? STAGES.canceling : STAGES[job.stage] ?? STAGES[job.state] ?? "Processing capture";
   const expiry = job.state === "completed" ? formatExpiry(job.expires_at) : null;
   const Icon = job.state === "completed" ? CheckCircle2
-    : job.state === "failed" || job.state === "expired" ? AlertCircle
+    : ["failed", "expired", "interrupted"].includes(job.state) ? AlertCircle
     : uploading ? Upload : Clock3;
 
   return (
@@ -62,6 +65,10 @@ export default function JobProgress({ job, progress = {}, onCancel }) {
         </div>
       )}
       {!finished && !uploading && !canceling && <div className="analysis-work-meter" aria-hidden="true" />}
+      {job.state === "uploading" && !uploading && job.upload_bytes_received > 0 && (
+        <p className="analysis-job-note">{formatBytes(job.upload_bytes_received)} received by the service.</p>
+      )}
+      {job.state === "interrupted" && <p className="analysis-job-note">Choose the original file in Capture history to retry.</p>}
       {canceling && <p className="analysis-job-note">Waiting for the current step to stop.</p>}
       {progress.connectionLost && <p className="analysis-job-note" role="status">Connection interrupted. Checking again automatically.</p>}
       {progress.cancelError && <p className="analysis-job-note" role="alert">{progress.cancelError}</p>}

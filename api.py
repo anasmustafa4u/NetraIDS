@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from importlib.util import find_spec
 from pathlib import Path, PureWindowsPath
 from time import monotonic
@@ -51,7 +51,14 @@ from src.model_monitoring import compare_shadow_model, load_drift_reference, mea
 from src.model_provenance import describe_detector
 from src.observability import REQUEST_ID_HEADER, RequestObservability
 from src.pcap_converter import convert_pcap_to_csv, normalize_flow_columns
-from src.replay_store import ReplayUnavailable, ReplayWindowNotFound, read_replay, read_replay_window
+from src.replay_store import (
+    ReplayFlowNotFound,
+    ReplayUnavailable,
+    ReplayWindowNotFound,
+    read_replay,
+    read_replay_position,
+    read_replay_window,
+)
 from src.serving_bundle import ServingCatalog, score_capture
 from src.serving_flow_features import serving_flow_features
 from src.serving_registry import ServingRegistry
@@ -104,6 +111,7 @@ RESEARCH_CANDIDATES_DIR = _configured_directory("NETRA_RESEARCH_CANDIDATES_DIR")
 
 RESULTS_DIR = _configured_directory("NETRA_RESULTS_DIR") or Path(tempfile.gettempdir()) / "sentinelai_nids_results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+DURABLE_JOBS = os.getenv("NETRA_DURABLE_JOBS") == "1"
 logger = logging.getLogger(__name__)
 
 
@@ -938,7 +946,7 @@ def simulate_stream():
     }
 
 
-def _flow_page(path, *, q, signal, event_id, limit, offset):
+def _flow_page(path, *, q, signal, event_id, flow_number, limit, offset):
     if signal not in FLOW_SIGNALS:
         raise HTTPException(
             status_code=422,
@@ -946,7 +954,7 @@ def _flow_page(path, *, q, signal, event_id, limit, offset):
         )
     return query_flows(
         path, q=q, signal=signal, event_id=event_id,
-        limit=limit, offset=offset,
+        flow_number=flow_number, limit=limit, offset=offset,
     )
 
 
@@ -1002,7 +1010,16 @@ def _convert_job_capture(input_path, output_path, checkpoint):
     # Use a child process so cancellation and a conversion deadline can stop the
     # offline packet reader even if its parser is blocked.
     converter = """
+import os
 import sys
+from threading import Thread
+
+def stop_when_parent_exits():
+    # The parent keeps the other end of this pipe open until it exits.
+    os.read(0, 1)
+    os._exit(1)
+
+Thread(target=stop_when_parent_exits, daemon=True).start()
 from src.pcap_converter import convert_pcap_to_csv
 if sys.platform != "win32":
     import resource
@@ -1015,6 +1032,7 @@ convert_pcap_to_csv(sys.argv[1], sys.argv[2])
     with subprocess.Popen(
         [sys.executable, "-c", converter, str(input_path), str(output_path), str(MAX_JOB_CONVERTED_BYTES)],
         cwd=PROJECT_ROOT,
+        stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     ) as process:
@@ -1042,21 +1060,21 @@ convert_pcap_to_csv(sys.argv[1], sys.argv[2])
 
 def _process_analysis_job(upload_path, filename, analysis_id, work_dir, checkpoint):
     suffix = Path(filename).suffix.lower()
-    converted_path = None
     try:
-        if suffix in PCAP_SUFFIXES:
-            converted_path = work_dir / "converted.csv"
-            _convert_job_capture(upload_path, converted_path, checkpoint)
-        result = _run_detection_pipeline(
-            converted_path or upload_path, filename, suffix,
-            raw_capture_path=upload_path, analysis_id=analysis_id, output_dir=work_dir,
-            checkpoint=checkpoint,
-        )
+        with ExitStack() as cleanup:
+            feature_path = upload_path
+            if suffix in PCAP_SUFFIXES:
+                # A converter left behind by a crash must never write into a retry's files.
+                directory = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="conversion-", dir=work_dir))
+                feature_path = Path(directory) / "flows.csv"
+                _convert_job_capture(upload_path, feature_path, checkpoint)
+            result = _run_detection_pipeline(
+                feature_path, filename, suffix,
+                raw_capture_path=upload_path, analysis_id=analysis_id, output_dir=work_dir,
+                checkpoint=checkpoint,
+            )
     except HTTPException as exc:
         raise JobError(exc.status_code, str(exc.detail)) from exc
-    finally:
-        if converted_path is not None:
-            converted_path.unlink(missing_ok=True)
     result["job_id"] = analysis_id
     result["download_url"] = f"/jobs/{analysis_id}/download"
     result["evidence_base"] = f"/jobs/{analysis_id}"
@@ -1067,6 +1085,9 @@ job_manager = AnalysisJobManager(
     RESULTS_DIR / "jobs", _process_analysis_job,
     max_upload_bytes=MAX_JOB_UPLOAD_BYTES,
     max_records=16,
+    durable=DURABLE_JOBS,
+    result_ttl=int(os.getenv("NETRA_RESULT_TTL_SECONDS", "3600")),
+    max_result_ttl=int(os.getenv("NETRA_MAX_RESULT_TTL_SECONDS", "86400")),
 )
 
 
@@ -1253,17 +1274,21 @@ def create_job_session():
     return {"token": job_manager.issue_session(), "max_upload_bytes": MAX_JOB_UPLOAD_BYTES}
 
 
-async def _store_job_upload(request, path, token, job_id):
+async def _store_job_upload(request, path, token, job_id, expected_length):
     length = 0
     with path.open("wb") as output:
         async for chunk in request.stream():
-            job_manager.check_upload(token, job_id)
+            if not chunk:
+                continue
             length += len(chunk)
             if length > MAX_JOB_UPLOAD_BYTES:
                 raise JobError(413, f"Capture exceeds the {MAX_JOB_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit.")
             output.write(chunk)
+            await run_in_threadpool(job_manager.record_upload, token, job_id, length)
     if length == 0:
         raise JobError(400, "Capture is empty.")
+    if expected_length is not None and length != expected_length:
+        raise JobError(400, "Upload did not contain the declared number of bytes.")
 
 
 @jobs.post("", status_code=202)
@@ -1276,20 +1301,25 @@ async def create_analysis_job(
     _require_job_detector()
     filename = _job_filename(filename)
     declared_length = request.headers.get("Content-Length")
+    expected_length = None
     if declared_length is not None:
         if not declared_length.isascii() or not declared_length.isdecimal() or len(declared_length) > 20:
             raise JobError(400, "Invalid upload length.")
-        if int(declared_length) > MAX_JOB_UPLOAD_BYTES:
+        expected_length = int(declared_length)
+        if expected_length > MAX_JOB_UPLOAD_BYTES:
             raise JobError(413, f"Capture exceeds the {MAX_JOB_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit.")
 
-    job_id, path, existing = job_manager.reserve_submission(
+    job_id, path, existing = await run_in_threadpool(
+        job_manager.reserve_submission,
         token, filename, str(submission_id) if submission_id is not None else None, source="upload",
     )
     if existing is not None:
         return existing
     try:
-        await asyncio.wait_for(_store_job_upload(request, path, token, job_id), timeout=MAX_JOB_UPLOAD_SECONDS)
-        return job_manager.enqueue(token, job_id)
+        await asyncio.wait_for(
+            _store_job_upload(request, path, token, job_id, expected_length), timeout=MAX_JOB_UPLOAD_SECONDS,
+        )
+        return await run_in_threadpool(job_manager.enqueue, token, job_id)
     except asyncio.TimeoutError as exc:
         job_manager.abort_upload(token, job_id)
         raise JobError(408, "Upload timed out. Please try again.") from exc
@@ -1357,6 +1387,26 @@ def get_analysis_submission(submission_id: UUID, token: str = Depends(_job_token
     return job_manager.get_submission(token, str(submission_id))
 
 
+@jobs.get("")
+def list_capture_jobs(token: str = Depends(_job_token)):
+    return {**job_manager.list_jobs(token), "durable": job_manager.durable}
+
+
+class ResultRetention(BaseModel):
+    seconds: int = Field(strict=True, ge=1)
+
+
+@jobs.patch("/{job_id}/retention")
+def set_analysis_retention(job_id: str, change: ResultRetention, token: str = Depends(_job_token)):
+    return job_manager.set_retention(token, job_id, change.seconds)
+
+
+@jobs.delete("/{job_id}/result", status_code=204)
+def delete_analysis_result(job_id: str, token: str = Depends(_job_token)):
+    job_manager.delete_result(token, job_id)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 @jobs.get("/{job_id}")
 def get_analysis_job(job_id: str, token: str = Depends(_job_token)):
     return job_manager.get(token, job_id)
@@ -1373,12 +1423,16 @@ def job_flows(
     q: str = Query("", max_length=200),
     signal: str = Query("all"),
     event_id: Optional[str] = Query(None, min_length=1, max_length=100),
+    flow_number: Optional[int] = Query(None, ge=1, le=2_147_483_647),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0, le=2_147_483_647),
     token: str = Depends(_job_token),
 ):
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return _flow_page(path, q=q, signal=signal, event_id=event_id, limit=limit, offset=offset)
+        return _flow_page(
+            path, q=q, signal=signal, event_id=event_id,
+            flow_number=flow_number, limit=limit, offset=offset,
+        )
 
 
 @jobs.get("/{job_id}/events")
@@ -1472,6 +1526,21 @@ def job_replay_window(
 ):
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
         return _replay_window(path, window_index, pages)
+
+
+@jobs.get("/{job_id}/replay/position")
+def job_replay_position(
+    job_id: str,
+    flow_number: int = Query(..., ge=1, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        try:
+            return read_replay_position(path, flow_number)
+        except ReplayUnavailable as exc:
+            raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
+        except ReplayFlowNotFound as exc:
+            raise JobError(404, "Flow not found in this analysis.") from exc
 
 
 def _job_siem_export(token, job_id):

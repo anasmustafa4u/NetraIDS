@@ -10,7 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 const usage = "Usage: node scripts/browser_smoke.mjs --url http://127.0.0.1:8000 --capture capture.csv " +
-  "[--chrome executable] [--measure] [--phase22]";
+  "[--chrome executable] [--measure] [--phase22] [--phase24]";
 
 async function chromeExecutable(configured) {
   if (configured) return configured;
@@ -442,7 +442,110 @@ async function measureBrowser({ browser, send, query, key, focus, navigate, capt
   await send("Emulation.setEmulatedMedia", motionMedia(true));
 }
 
-async function runSmoke(browser, url, capture, { measure, phase22 }) {
+async function checkInvestigation({ query, send, key, focus, navigate, ax }) {
+  const inspection = '.incident-flow-evidence button[aria-label^="Inspect Flow "]';
+  const trace = ".incident-trace-button";
+  const trailAction = async (label) => {
+    await waitFor(`the enabled ${label} action`, () => query((target) => {
+      const button = [...document.querySelectorAll(".investigation-trail button:enabled")]
+        .find((item) => (item.querySelector("strong")?.textContent ?? item.textContent).trim() === target);
+      button?.focus();
+      return button === document.activeElement;
+    }, label));
+    await key("Enter");
+  };
+  const atFlow = (scope, expectedNumber) => waitFor(`the exact tracked flow in ${scope}`, () =>
+    query((scope, number) => {
+      const row = document.querySelector(`${scope} tr[data-tracked="true"][data-flow-number="${number}"]`);
+      const inspect = row?.querySelector('button[aria-label^="Inspect Flow "]');
+      const trail = document.querySelector(".investigation-trail");
+      if (!inspect || inspect !== document.activeElement || Number(trail?.dataset.flowNumber) !== number) return null;
+      return {
+        label: inspect.getAttribute("aria-label").replace(/^Inspect /, ""),
+        start: document.querySelector(".replay-window-time time")?.dateTime ?? null,
+        windowIndex: document.querySelector(".replay-evidence")?.dataset.windowIndex ?? null,
+        counts: [...document.querySelectorAll('[aria-label="Window findings"] dd')].map((item) => item.textContent),
+      };
+    }, scope, expectedNumber));
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await send("Emulation.setEmulatedMedia", motionMedia(false));
+  await navigate("Incidents");
+  await waitFor("the correlated incident to trace", () => focus(".incident-list button.incident-item"));
+  await key("Enter");
+  const origin = await waitFor("a timed linked flow and its trace action", () => query((inspection, trace) => {
+    const button = document.querySelector(inspection);
+    const row = button?.closest("tr");
+    const timestamp = Date.parse(row?.querySelector(".evidence-table-meta")?.textContent);
+    const flowNumber = Number(row?.dataset.flowNumber);
+    const label = button?.getAttribute("aria-label").replace(/^Inspect /, "");
+    const traceLabel = document.querySelector(trace)?.getAttribute("aria-label");
+    const incidentId = document.querySelector("#incident-detail")?.dataset.incidentId;
+    if (!incidentId || !flowNumber || !traceLabel?.includes(label) || !Number.isFinite(timestamp)) return null;
+    return { incidentId, flowNumber, label, minute: Math.floor(timestamp / 60000) * 60000 };
+  }, inspection, trace));
+  assert(await focus(trace), "Trace in Replay could not receive keyboard focus");
+  await key("Enter");
+  const replay = await atFlow(".replay-evidence", origin.flowNumber);
+  assert.equal(replay.label, origin.label, "The Replay row should be the incident's linked flow");
+  assert.equal(Date.parse(replay.start), origin.minute, "Replay should open the minute containing the original flow timestamp");
+  requireAX(await ax(), "region", /^Investigation trail$/);
+  assert(await query(() => {
+    const arrival = document.querySelector(".investigation-trail .analyst-evidence-arrival");
+    return arrival && getComputedStyle(arrival).animationName === "evidence-arrival";
+  }), "The investigation trail should animate when the recorded minute arrives");
+
+  await key("Enter");
+  await waitFor("the exact linked flow inspector", () => query((label) =>
+    document.querySelector("dialog[open] .evidence-eyebrow")?.textContent.trim() === label, origin.label));
+  await key("Escape");
+  await atFlow(".replay-evidence", origin.flowNumber);
+
+  const scrubber = ".replay-scrubber";
+  const direction = await query((selector) => {
+    const slider = document.querySelector(selector);
+    return Number(slider.value) < Number(slider.max) ? "ArrowRight" : "ArrowLeft";
+  }, scrubber);
+  assert(await focus(scrubber), "The linked minute's scrubber could not receive keyboard focus");
+  await key(direction);
+  await waitFor("manual seeking to keep the scrubber focused", () => query((selector, previous) => {
+    const minute = document.querySelector(".replay-evidence")?.dataset.windowIndex;
+    return Boolean(minute) && minute !== previous &&
+      document.activeElement === document.querySelector(selector) &&
+      !document.querySelector('.replay-evidence tr[data-tracked="true"]');
+  }, scrubber, replay.windowIndex));
+  await trailAction("Show linked minute");
+  assert.deepEqual(await atFlow(".replay-evidence", origin.flowNumber), replay,
+    "Reopening the linked minute should restore the same row, time and counts");
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await send("Emulation.setEmulatedMedia", motionMedia(true));
+  await waitFor("a compact investigation with reduced motion", () => query(() => {
+    const arrival = document.querySelector(".investigation-trail .analyst-evidence-arrival");
+    const { clientWidth, scrollWidth } = document.documentElement;
+    return clientWidth === 390 && scrollWidth <= clientWidth + 1 && arrival &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches && getComputedStyle(arrival).display === "none";
+  }));
+  await trailAction("Show linked minute");
+  assert.deepEqual(await atFlow(".replay-evidence", origin.flowNumber), replay,
+    "The 390 px reduced-motion Replay should show the same row, time and counts");
+  await trailAction("View linked flow");
+  const flow = await atFlow(".evidence-flow-section", origin.flowNumber);
+  assert.equal(flow.label, origin.label, "Flow evidence should open the original row");
+  await trailAction("Return to incident");
+  await atFlow(".incident-flow-evidence", origin.flowNumber);
+  assert.equal(await query(() => document.querySelector("#incident-detail")?.dataset.incidentId), origin.incidentId,
+    "Returning should restore the original incident");
+  await trailAction("Clear trace");
+  await waitFor("clear trace to remove the trail and row highlight", () => query(() =>
+    !document.querySelector('.investigation-trail, tr[data-tracked="true"]') &&
+    document.activeElement === document.querySelector("main")));
+  console.log(`✓ Phase 24 traces ${origin.label} from incident to exact UTC minute and flow and back, including 390 px reduced motion`);
+}
+
+async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
@@ -718,6 +821,7 @@ async function runSmoke(browser, url, capture, { measure, phase22 }) {
     await send("Emulation.setEmulatedMedia", motionMedia(true));
     console.log("✓ Real touch, viewport fit and a live reduced-to-normal motion switch work in the compact story");
   }
+  if (phase24) await checkInvestigation({ query, send, key, focus, navigate, ax });
   assert.deepEqual(browser.pageExceptions, [], "Chrome recorded an uncaught dashboard exception");
   console.log("✓ Reduced motion and a 390 px viewport keep the workspace usable");
 }
@@ -725,7 +829,7 @@ async function runSmoke(browser, url, capture, { measure, phase22 }) {
 async function main() {
   const { values } = parseArgs({ options: {
     url: { type: "string" }, capture: { type: "string" }, chrome: { type: "string" }, help: { type: "boolean" },
-    measure: { type: "boolean" }, phase22: { type: "boolean" },
+    measure: { type: "boolean" }, phase22: { type: "boolean" }, phase24: { type: "boolean" },
   } });
   if (values.help) {
     console.log(usage);
