@@ -3,6 +3,7 @@ import { ArrowRight, ClipboardList, Clock3, Layers, Network } from "lucide-react
 import EvidenceArrival from "./EvidenceArrival.jsx";
 import { FlowTable, PageControls, RequestState } from "./FlowEvidence.jsx";
 import FlowInspector from "./FlowInspector.jsx";
+import TopologyWorkspace from "./TopologyWorkspace.jsx";
 import { hasPrimaryModel } from "./detection.mjs";
 import { flowLabel } from "./evidence-utils.mjs";
 import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
@@ -241,6 +242,7 @@ function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDr
   const incidentId = summary.incident_id;
   const [savedView, setView] = useState(() => incidentView(incidentId, investigation));
   const [previousDetail, setPreviousDetail] = useState(null);
+  const [topologySignal, setTopologySignal] = useState("all");
   const focusedFallback = useRef(null);
   const view = savedView.incidentId === incidentId ? savedView : incidentView(incidentId);
   if (view !== savedView) {
@@ -337,6 +339,8 @@ function IncidentDetail({ summary, results, apiBase, getAuthHeaders, draft, onDr
             total={flows.data?.total ?? null} onChange={(page) => updateView({ flowPage: page, focusTrackedFlow: false })} keepControls />
         </div>
       </section>
+      <TopologyWorkspace results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders} resource={resource}
+        scopeLabel={incidentId} signal={topologySignal} onSignalChange={setTopologySignal} />
       <section className="incident-feedback" aria-labelledby="incident-feedback-title">
         <h3 id="incident-feedback-title"><ClipboardList size={17} aria-hidden="true" /> Analyst feedback</h3>
         {canReview ? (

@@ -1,0 +1,191 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\title{Evaluating Flow-Based Intrusion Detection\\Under a Fixed False-Alert Budget with NetraIDS}
+\author{Author names and affiliations pending confirmation}
+\date{Working manuscript, 3 December 2026}
+
+\input{phase23_results.tex}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The value of a flow-based intrusion detector depends on how many attacks it catches at a tolerable false-alert rate and how readily its findings can be traced to recorded evidence. We evaluated six learned detectors and an always-benign baseline with thresholds locked to an empirical 0.1\% benign false-alert budget on one CIC-IDS2017 recording. The best calibration recall was 0.451\% (10 of 2,216 attacks), below the 10\% nomination threshold. On 702,891 eligible flows from a different recording day, histogram boosted trees reached 28.222\% recall at a 0.086\% benign false-alert rate, with 81,375 of 81,538 detections in one attack family. At a matched training size of 900,000 flows, pooling two sources increased Random Forest recall by 0.916 percentage points. Both full-size arms exceeded the false-alert cap. A separate historical test of two deployed classifiers found zero detections among 196,247 attacks in ASEADOS-SDN-IoT. The reserved confirmatory testbed yielded zero scored rows. NetraIDS links detector decisions to exact flow rows, replay windows, and revisioned investigations. Scripted checks verified evidence identity after replay seeks and process restarts, conflict handling between reviewers, and agreement between topology counts and contributing records. The model results characterize specific operating points on observed captures. The systems results establish evidence integrity in the exercised workflows.
+\end{abstract}
+
+\noindent\textbf{Keywords.} Network intrusion detection, cross-capture evaluation, false-alert rate, evidence provenance, reproducibility.
+
+\section{Introduction}
+Operators need to know both which evidence supports a finding and how the decision rule behaves on benign traffic. Low attack prevalence can make accuracy insensitive to missed attacks and can leave even a small benign false-alert rate operationally consequential \cite{axelsson2000base}. Capture composition, feature extraction, and label construction affect these quantities. Audits of CIC benchmarks document labeling and flow-construction errors, and cross-dataset experiments report limited transfer \cite{liu2022error,cantone2024cross}.
+
+We ask whether a common threshold-selection rule can identify a candidate that meets a specified false-alert budget and recall floor, how training source and size affect recall at the locked cutoffs, and whether the system returns the same underlying records across replay, restart, and collaborative review. The study contributes three kinds of evidence.
+
+\begin{enumerate}
+  \item A capture-separated evaluation of six learned detectors and a baseline, including calibration-only selection and two pre-specified Random Forest training contrasts. Results include the failed nomination and fixed-cost criteria and the attack-family composition of the apparent development gains.
+  \item A separately versioned external evaluation of the historical deployed models and an admission record for the reserved confirmatory testbed. The artifact record binds reported scores to each study population, feature contract, and decision rule.
+  \item A recorded-capture investigation system that links aggregate findings to stable flow rows and keeps those links across replay, recovery, revision, and topology drill-down. We evaluate these properties using deterministic data, scripted browser tasks, and controlled process failures.
+\end{enumerate}
+
+\section{Related work}
+The CIC-IDS2017 methodology assigns attack labels to exported bidirectional flows under a documented capture design \cite{sharafaldin2018toward,cic2017dataset}. Its companion CSE-CIC-IDS2018 collection supplies an additional processed flow source \cite{csecic2018aws}. Liu et al. showed that exporter behavior and label assignments can materially change reported intrusion detection results \cite{liu2022error}. Cantone et al. assessed the loss of performance across datasets \cite{cantone2024cross}. Arp et al. documented broader experimental pitfalls in learning-based security evaluation \cite{arp2022pitfalls}. This study measures particular fitted artifacts at specified thresholds, records flow eligibility and provenance, and tests controlled training contrasts within a development design.
+
+Thresholding at a constrained type-I error rate is central to Neyman--Pearson classification \cite{tong2018neyman}. Our selection rule targets observed calibration counts. The confirmatory procedure uses original recording groups as the proposed resampling unit, following grouped resampling methods for clustered data \cite{field2007bootstrapping}.
+
+Prior flow-visualization systems, including VisFlowConnect-IP, support directional links, temporal windows, filtering, and drill-down \cite{yurcik2005sift}. Provenance models formalize how entities, activities, and agents contribute to recorded results \cite{moreau2013prov}. The NetraIDS implementation links each displayed count to the records in its selected scope and records which evidence an authorized analyst cited in a revision. Our evaluation concerns recovery and agreement of these records under defined operations.
+
+\section{Methods}
+\subsection{Shared features and recording partitions}
+The development study uses a seven-feature contract for TCP and UDP flow exports. Its features are duration in microseconds, directional packet counts, directional transport payload bytes, and packet and payload rates derived from positive duration. Rates are missing for an eligible zero-duration record. We exclude unsupported transports and invalid measurements, qualify address family where endpoint fields are available, and use source-specific label allowlists. Flow identifiers, addresses, ports, times, file names, and labels serve provenance or evaluation and stay outside the feature matrix. The seven-feature research schema is distinct from the historical RC1 extractor schema.
+
+Training uses CIC-IDS2017 July 3--5 and the CSE-CIC-IDS2018 March 1 recording. After removing native training rows with conflicting canonical labels and reducing repeated feature-and-label rows, a fixed hash ranking selects 900,000 flows, including 750,000 from CIC-IDS2017 and 150,000 from CSE-CIC-IDS2018. Of these, 738,000 are benign and 162,000 are attacks. CIC-IDS2017 July 6 supplies 458,527 calibration flows (456,311 benign and 2,216 attacks). The three July 7 development files are views of one previously studied recording group. Of 703,245 input rows, 307 had unsupported protocols and 47 had invalid features, leaving 413,974 benign and 288,917 attack flows.
+
+The corpus builder found zero exact native records shared across partitions. It also found 121,335 development rows (17.26\%) with a seven-feature vector present in training. These checks use different representations. Feature-vector recurrence quantifies similarity under the model inputs, so the development split permits repeated input patterns despite its recording separation.
+
+\subsection{Model fitting and locked operating points}
+The learned candidates are a Random Forest, Isolation Forest, ordinary least squares, logistic regression, multilayer perceptron (MLP), and histogram gradient boosted trees. The supervised estimators receive the full training set. Isolation Forest and its imputation are fitted on the 738,000 benign training flows. Preprocessing is fitted from the designated training rows, and boosted trees handle missing values internally. The fitted receipt records feature order, complete hyperparameters, seed 409, artifacts, reload checks, and runtime settings. Every estimator uses a score with larger values indicating stronger attack evidence. The always-benign comparator assigns a negative decision to every flow.
+
+The protocol was recorded on November 26, 2026, after fixed-cutoff calibration diagnostics and before scoring the new candidates on the development recording. For a benign budget of $0.1\%$, let $m=\lfloor 0.001n_0\rfloor$, where $n_0$ is the number of benign calibration flows. The threshold is the $(m+1)$th largest benign score. A learned decision is positive only when its score is strictly above the threshold, excluding ties at the boundary. On this calibration cohort the maximum is 456 alerts. Nomination requires at least 10\% calibration attack recall under the observed benign budget. None of the candidates qualified. The resulting development scores use the same locked thresholds.
+
+\subsection{Matched training size and pooled scaling}
+The registered scaling comparison holds the Random Forest architecture fixed at 48 trees, maximum depth 14, minimum leaf size 64, and a 25\% bootstrap sample for each tree. Both 900,000-flow arms have 738,000 benign and 162,000 attack labels. One uses CIC-IDS2017 only. The pooled arm includes the same source-by-target mixture as the main training cohort. Its CSE-CIC-IDS2018 attack rows represent Infiltration, so adding the source also changes attack-family composition. A nested 450,000-flow pooled arm preserves the source-by-target fractions. Each arm uses its own cutoff locked on the same July 6 benign population. The predeclared matched-size improvement threshold is five percentage points of attack recall under the common 0.1\% benign false-alert cap. The within-mixture size contrast is descriptive.
+
+\subsection{Metrics and interpretation}
+Attack recall is $TP/(TP+FN)$ and the benign false-alert rate (FAR) is $FP/(FP+TN)$. Accuracy is the fraction of correct decisions. All candidates and scaling arms are evaluated on identical eligible rows within each population. The receipts retain confusion counts and 95\% Wilson intervals. Those intervals are descriptive binomial summaries within a flow population. Adjacent flows and flows from a shared testbed can be correlated.
+
+The frozen confirmatory procedure calls for 10,000 paired resamples of original recordings within each external testbed, with at least ten independent groups, five benign-bearing groups, and five attack-bearing groups. The same resampled groups are used for each arm. Support, validity of draws, and nondegenerate intervals are required. Confirmation requires the lower attack-recall bound and upper benign-FAR bound to meet their corresponding criteria. The registered matched-size claim also requires both arms to meet the cap and the lower paired recall-gain bound to reach five points. One recording group per development partition precludes this inference here.
+
+\section{Calibration and development results}
+\begin{table}[htbp]
+\centering
+\small
+\caption{Counts of flagged attack and benign flows, with attack recall and benign false-alert rate in parentheses (percent). Calibration has 2,216 attack and 456,311 benign flows. Development has 288,917 attack and 413,974 benign flows.}
+\label{tab:phase23-candidates}
+\PhaseTwentyThreeCandidateTable
+\end{table}
+
+The maximum calibration recall was 0.451\% for Isolation Forest (10 attacks detected and 426 benign alerts). The always-benign baseline scored 99.517\% accuracy on the same calibration population. Each learned rule met the empirical calibration false-alert cap, and none met the recall requirement.
+
+On the development day, histogram boosted trees had the highest observed recall at 28.222\% and flagged 358 benign flows (0.086\% FAR). Its descriptive 95\% flow-level intervals were [28.058\%, 28.386\%] for recall and [0.078\%, 0.096\%] for benign FAR. Of the 81,538 attack detections, 81,375 were DDoS and 163 were PortScan. The detector flagged none of the 1,966 Bot flows. The MLP detected 27.888\% of attacks at a 0.055\% benign FAR. Isolation Forest detected zero attacks. The reversal in relative performance and the concentration in one attack family limit what the development day establishes about unseen recordings (Table~\ref{tab:phase23-candidates}).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Random Forest training contrasts on the same development population. Flagged counts are followed by percentages. The cap permits at most 413 benign false alerts.}
+\label{tab:phase23-scaling}
+\PhaseTwentyThreeScalingTable
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\input{phase23_figure.tex}
+\caption{Observed attack recall and benign FAR for the three Random Forest arms on the single Phase 19 development recording. The dashed line marks the 0.1\% benign false-alert cap. Both axes show the local range around the observed values. Capture-level intervals are unavailable.}
+\label{fig:phase23-scaling}
+\end{figure}
+
+At the matched 900,000-flow budget, pooling increased recall by 0.916 percentage points. Both 900,000-flow arms exceeded the cap, and the observed difference fell short of the five-point criterion. Doubling the pooled sample from 450,000 to 900,000 flows gave a 0.392-point recall gain and moved the observed FAR above the cap. These paired descriptive comparisons show the trade-off on the development recording under the locked thresholds (Table~\ref{tab:phase23-scaling}, Fig.~\ref{fig:phase23-scaling}).
+
+\section{Historical external evaluation}
+The frozen NetraIDS 2.2.0 RC1 artifacts were evaluated on all 457,044 labeled flows in the published ASEADOS-SDN-IoT CSV \cite{yasarathna2026aseados,aseadosdataset}. The merged file contains 260,797 benign flows and 196,247 attacks, with no capture identifier for reliably separating behavioral windows. We mapped the publisher's four attack categories to a binary positive class and scored the publisher's flow features using the RC1 header normalization and fitted preprocessing. The deployed Random Forest flags any predicted non-benign class, the deployed binary gradient-boosted score is thresholded at approximately 0.991619, and a negative centered Isolation Forest score flags an anomaly. Three separately fitted comparison artifacts use their recorded cutoffs of 0.5.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Historical RC1 binary decisions on the ASEADOS-SDN-IoT publisher CSV. Accuracy, attack recall, and benign false-alert rate are percentages.}
+\label{tab:rc1}
+\input{rc1_results.tex}
+\end{table}
+
+The deployed Random Forest and binary classifier detected zero labeled attacks. Isolation Forest detected 34,246 attacks (17.450\% recall) and flagged 37,415 benign flows (14.346\% FAR). The comparison artifacts and always-benign baseline quantify distinct operating points on the same population (Table~\ref{tab:rc1}). Their training histories and feature schema differ from the later candidates, and the RC1 artifacts include prior exposure to CIC-IDS2017. We therefore use RC1 as historical external evidence for those specific artifacts.
+
+A separate native deployment check processed a fixed 4,096-row slice of the RC1 CSV through managed upload, verified the expected model and policy fingerprints, and repeated the evidence for the first of four replay windows. The full-population metrics above come from offline inference. This check supports the historical native application path exercised by that slice.
+
+\section{Reserved external evaluation}
+TRUST Lab v0 was reserved as the candidate external testbed \cite{villafranca2026trustlab,trustlabdataset}. Its publisher describes 16 single-class export files, including one benign file. Qualification could not establish exact source-byte fingerprints, physical feature parity, or a verified mapping to the required original recording groups. The assessment ended before scoring. Zero TRUST Lab rows were scored, independent confirmation is inconclusive, and the serving promotion gate had no qualifying nominee.
+
+\section{Recorded-capture investigation}
+\subsection{From detector decisions to flow records}
+NetraIDS accepts an authorized PCAP or compatible flow CSV in a bounded, private analysis job. Offline conversion and normalization preserve observed metadata and distinguish missing observations from measured zero values and model imputation. The job records the capture fingerprint, policy and model identities, and serving revision used at analysis time. It indexes the resulting flow rows in SQLite, using their one-based order within the analyzed capture as stable references. Incident rules record why distinct flows were grouped and retain their memberships. Replay indexes usable timestamps in UTC minute windows, with ties ordered by flow number. Analysts can move from an incident to a contributing flow's exact minute and table position, inspect the row, and return to the incident. Figure~\ref{fig:evidence-workflow} summarizes these relationships.
+
+The evaluation workspace compares installed estimators on the same eligible upload population. When labels are usable, it reports confusion counts and derived metrics. Unlabeled input yields prediction distributions. Candidate bundles carry their locked thresholds, preprocessing, and ordered feature contracts. Bundles can score in shadow mode while the existing detector remains the primary decision source for managed captures. The qualification gate uses the recorded nomination and independent evidence. The operator workflow also supports finalized CSV feed import and redacted finding export. These exports omit endpoints, flow rows, and review notes.
+
+\begin{figure}[htbp]
+\centering
+\small
+\setlength{\fboxsep}{7pt}
+\fbox{\parbox[c][53pt][c]{0.256\linewidth}{\centering\textbf{Capture and policy}\par Input fingerprint, normalized flow, model and cutoff}}\enspace
+$\longrightarrow$\enspace
+\fbox{\parbox[c][53pt][c]{0.256\linewidth}{\centering\textbf{Recorded evidence}\par Flow number, incident membership, UTC minute}}\enspace
+$\longrightarrow$\enspace
+\fbox{\parbox[c][53pt][c]{0.256\linewidth}{\centering\textbf{Investigation}\par Replay, topology, and case revision with evidence pins}}
+\caption{Evidence relationships in NetraIDS. Investigation views query the same captured flow records. Saved cases reference selected records and preserve the reason for each revision.}
+\label{fig:evidence-workflow}
+\end{figure}
+
+\subsection{Durability and collaborative review}
+In durable mode, one server worker owns a private result store. Job admission uses owner-scoped submission identifiers. An interrupted transfer can be retried under the same job identifier by resending the original file. A capture committed before an interruption is requeued when analysis or result publication was incomplete. The original browser session can reopen completed results after restart when the private store and signing key are preserved. Expiry or deletion removes source artifacts according to their retention settings.
+
+Casebook stores a working explanation, a decision, and references to selected flows, incident summaries, and replay windows. Each save checks the expected revision and atomically advances the case and appends a history entry with the actor, time, reason, and evidence references. A stale save returns a conflict with the current revision, and the editor retains the pending draft. The owner can grant or revoke access for another private browser session. Invitations are single use and expire after one hour. A reviewer's evidence access is limited to the case's current pins. The source capture and private incident notes retain their original permissions. Revisions survive source expiry or deletion. References to expired or deleted records report that the evidence is unavailable.
+
+\subsection{Directed topology and replay comparison}
+For a selected incident or minute, let $R$ be its recorded rows after the chosen signal filter. Let $M(R)$ be the rows in $R$ with both addresses recorded. For observed source $s$ and destination $d$ we compute
+\[
+  C(R,s,d) = \left|\{r\in M(R) : \mathrm{src}(r)=s,\; \mathrm{dst}(r)=d\}\right|.
+\]
+The graph and keyboard-accessible table use the same ordered pages of directed pairs. Selecting either representation retrieves the records in the corresponding set, including their flow numbers and observed ports and protocols. The displayed edge counts sum to $|M(R)|$ across all pages. Coverage includes rows missing either address and rows without usable timestamps. An untimed row remains available as flow evidence and can retain incident membership. Replay windows contain the timed subset.
+
+For two pinned windows with filtered row sets $A$ and $B$, the comparison reports $C(B,s,d)-C(A,s,d)$ over the union of their observed pairs, using zero for an absent pair. Each window keeps its own signal filter and label. The interface preserves the selections and returns to the same connection and evidence page when the analyst seeks back. Keyboard controls operate the same data views under reduced motion.
+
+\subsection{Portable evidence and capture quality}
+An owner can export a case revision as a shareable archive with a report, canonical evidence JSON, and a SHA-256 manifest. The report references pinned summaries in the JSON. The shareable profile omits recorded endpoints and private notes. An offline reviewer checks the archive against a manifest digest obtained through a separate trusted channel.
+
+The capture quality report records the original file digest, available recording identifiers, parser and feature versions, label coverage, and measurement gaps. A matching digest identifies a byte-identical file within the same private capture history. Shared-feature qualification counts one exclusion reason per excluded row and records the reason on its flow evidence. A measured zero duration can qualify while its derived rates remain unavailable. Replay uses the rows with usable timestamps. Shared-contract comparison uses eligible measurements, and accuracy uses the labeled subset of scored rows. These denominators are displayed separately.
+
+\subsection{Systems verification}
+Table~\ref{tab:systems-evidence} describes the workloads and observed outcomes. The checks exercise reproducibility of record identity, state transitions, and scoped queries. The Chrome tests use scripted interactions and fixture assertions.
+
+\begin{table}[!t]
+\centering
+\small
+\caption{Observed properties of the investigation workflow under controlled checks. Counts refer to the stated fixture or replay scope.}
+\label{tab:systems-evidence}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.35\linewidth}p{0.38\linewidth}@{}}
+\toprule
+Property & Workload and check & Observed outcome \\
+\midrule
+\raggedright Exact replay and incident trace & \raggedright Pinned 4,096-flow CSV and 650-flow benign PCAP, compared with the frozen build and revisited in Chrome. & \raggedright Both retained three windows. First-window evidence digests and first-incident membership matched. The trace recovered flow 75 on replay page 4 and flow 121 on page 7, respectively. \tabularnewline
+\addlinespace
+\raggedright Crash recovery and admission & \raggedright Abrupt process termination during transfer, analysis, and publication. Separate 100,000-flow synthetic test with one worker. & \raggedright Each job recovered one result with matching replay and CSV digests. Synthetic completion took 6.547~s with 452.8~MiB peak worker RSS. Admission rejected the third reservation per owner and the sixth globally. \tabularnewline
+\addlinespace
+\raggedright Collaborative revision & \raggedright Two private Chrome profiles on the benign PCAP plus an API test with simultaneous edits from the same revision. & \raggedright Both profiles reopened the case after restart, and the reviewer reopened the pinned flow. One concurrent save succeeded and one returned a conflict. Revocation removed the reviewer's access. \tabularnewline
+\addlinespace
+\raggedright Topology and coverage & \raggedright 51-flow synthetic CSV with missing addresses and timestamps, plus the benign PCAP. & \raggedright Chrome matched graph and table counts and restored the second evidence page of a 21-flow edge after seeking away. The PCAP's first minute had 216 mapped flows and 70 directed pairs. All eight connections on its first page matched their source rows. \tabularnewline
+\bottomrule
+\end{tabular}
+\end{table}
+
+A matched localhost check on an Apple M4 used headless Chrome 158, a $1440 \times 900$ viewport, and 10,000 synthetic flows over 100 recorded minutes. After four warm-up seeks, the next 20 keyboard seeks were timed until minute, count, and initial flow evidence synchronized and two animation frames had elapsed. The p95 was 49.3~ms for the frozen build and 50.6~ms after adding the investigation trail. A separate browser pass exercised drill-down at 390~px with reduced motion. The load experiment used synthetic models and one Uvicorn worker on an Apple M4. A recovery check during benign PCAP conversion also matched the CSV and replay digests after restart. The evidence ledger points to the browser harness, recovery script, and API integration tests used for these checks.
+
+\section{Discussion and limitations}
+The calibration and development partitions contain one original recording group each, with different labeled attack families. The observed FAR cap controls calibration counts. Estimating a false-alert bound on an unseen site requires independent recordings. Repeated seven-feature vectors across training and development can favor learned signatures, and the present data do not isolate that effect. Pooling also changes source and attack-family composition together, so the matched-size contrast measures their joint change. The separate RC1 test covers one external testbed with a merged export and incomplete historical training lineage. The confirmatory population and nomination remain open.
+
+The experiments measure flow-level decisions. Incident-level accuracy, alert workload under live traffic, and analyst performance require separate evaluation. Topology captures observed directed address pairs at the granularity of the input flow summaries. Its scope depends on the observation point, timestamp availability, and selected filters. The systems checks exercise one local environment, scripted browser tasks, a single-writer durable deployment, and selected failure points. Their scope is evidence identity and recovery for those scenarios. Multi-host resilience, operational-scale performance, and accessibility outcomes with representative users remain open.
+
+\section{Conclusion}
+The frozen calibration procedure selected zero candidates. The strongest development result was concentrated in one attack family, the matched-size Random Forest comparison missed its fixed-cost criterion, and the historical deployed classifiers missed every labeled attack in their external test. NetraIDS preserves the model and population identities needed to audit those outcomes and the individual records needed to review a finding. Controlled checks verified those records across replay, process recovery, case revision, and topology drill-down. The next scientific step is confirmation on feature-compatible independent recordings with sufficient original recording groups.
+
+\section*{Data and artifact availability}
+The frozen model-study artifact and rebuild receipts are under \path{release/phase23/}. A fresh local arm64 rebuild reproduced the corpus partition fingerprints, locked calibration outputs, and aggregate development results. A separate process check ran the frozen application in a clean x86-64 Rosetta environment on the same Apple silicon host. On the 4,096-flow labeled fixture, the checked model rows agreed across the two execution environments. The historical external evaluation and deployed artifact metadata are under \path{release/}.
+
+The seven-feature contract, corpus plan, operating-point protocol, and confirmatory admission record are versioned alongside the aggregate reports. The generated model tables and scaling figure can be verified without raw data using the two renderers in \path{research/}. End-to-end score reproduction requires the fingerprinted publisher inputs and the documented fitting steps or matching trusted model bundles.
+
+The working implementation and its \path{research/README.md} evidence ledger cover the investigation workflow through Phase~29. The ledger links the measured trace and recovery workloads, fixture tests, and recorded browser checks. The Phase~23 archive provides the fixed detector comparison baseline for these later system checks. Its frozen source and PDF retain their original version. A persistent public identifier for the working artifact remains to be assigned.
+
+\section*{Author disclosures}
+OpenAI Codex assisted with drafting and revising the manuscript, developing portions of the implementation and verification code, preparing the exhibits, and organizing the artifact material. Responsible authors are to verify the claims and scope of assistance and approve the final text and submission. Author names and affiliations, funding, conflicts of interest, and any required institutional ethics determination remain pending author confirmation.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

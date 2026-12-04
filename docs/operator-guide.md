@@ -86,6 +86,28 @@ The fresh Compose project starts with an empty lifecycle registry. If you operat
 
 The application runs one analysis at a time, with up to five active jobs across the API and two per browser session. You can browse while a job is queued or running. **Cancel analysis** stops a queued job immediately. A running detector can finish its current step before cancellation takes effect.
 
+## Inspect capture quality and provenance
+
+Open **Capture quality** from the findings after analysis. The report shows label, timestamp, and endpoint coverage and summarizes observed, zero, missing, and invalid measurements. A flow with measured zero duration can qualify. Its rates are unavailable because calculating either rate requires positive elapsed time.
+
+- **Replay** counts flows with usable recorded timestamps. Untimed rows remain available in **Flow evidence**.
+- **Shared-feature qualification** checks the seven-feature research and qualified-serving contract. Eligible rows and the mutually exclusive exclusion reasons reconcile to the capture total. Open a row in **Flow evidence** to see its exclusion reason. The legacy prediction path has its own feature schema and uses the original CIC CSV unit convention.
+- **Model comparison** reports how many rows the selected comparison could score and how many have labels it can use for evaluation. Unlabeled rows can contribute to prediction counts. Accuracy requires labeled, scored rows.
+
+For PCAP, CICFlowMeter's extracted durations are normalized from seconds to microseconds. For a CIC-compatible CSV, the dashboard assumes microseconds when the uploader supplies no declaration. Use the optional `Flow Duration Unit` column to record the source units. It accepts names such as `microseconds` and abbreviations such as `µs` or `ms`. Declarations that conflict with the shared contract are recorded and excluded from shared-feature scoring. Use the source documentation to establish units for files that omit them. [Shared feature units and qualification](shared-flow-contract.md)
+
+The private report includes the SHA-256 of the original file and the parser and feature contract versions. CSVs can declare per-row identities in `Original Recording ID` and `Original Recording Group`. Matching SHA-256 digests identify byte-identical copies among retained analyses in the same browser session, even if the uploaded names differ. Confirm declared identifiers, the underlying source, and recording boundaries when using them for dataset admission.
+
+New analysis results include the versioned `capture_quality` object on `GET /jobs/{id}`. Reanalyze older results to generate this report.
+
+## Trace connections and compare replay windows
+
+1. Open an incident or seek to a recorded minute in **Replay**. Under **Network topology**, choose a flow signal and select a connection from the graph or table. Both views show the same connection page. The selected connection opens its exact contributing flow rows.
+2. In **Replay**, pin the current minute to window A under **Compare replay windows**. Seek to another minute and pin it to window B. Name the slots and set each signal filter independently. Seeking leaves the pinned minutes, labels, and filters in place.
+3. Read **Change (B − A)** to see how many matching flows a connection gained or lost between the two filtered windows. Select **Inspect** on a connection to open its recorded flows for each window where it appears.
+
+A connection groups flows with the same recorded source and destination IP addresses, in that direction. The individual flow records show ports and protocols when available. Coverage counts flows with a missing endpoint separately. Flows without a usable timestamp are excluded from replay windows and remain available in **Flow evidence**.
+
 ## Durable capture history
 
 Enable durable mode before submitting captures you want to reopen after a restart. In Compose, enable it with `NETRA_DURABLE_JOBS=1 docker compose up --build --wait` and keep the same `netra-data` volume. For a native macOS or Linux setup, run one Uvicorn worker against a dedicated results directory on a persistent local filesystem.
@@ -125,6 +147,33 @@ The recovery receipt records three abrupt shutdowns during transfer, analysis, a
 | Admission at the owner and global queue limits | HTTP 429 at 2 and 5 active reservations respectively |
 
 These are observations from one run on an Apple M4 with Python 3.13.3 and one Uvicorn worker. Each harness run writes a `receipt.json` with the capture fingerprint and machine and workload details. [Verification harness](../scripts/phase25_durable_smoke.py)
+
+## Review an investigation in Casebook
+
+Start the dashboard with [durable capture history](#durable-capture-history) enabled. Cases use the same private browser sessions and volume as the source captures.
+
+1. Analyze an authorized capture, then open **Casebook**. Start a case from the completed result. Save a title, your working explanation, a decision, the evidence references you want to share, and a reason for creating the case. Flow numbers start at one and replay window indices start at zero.
+2. Reopen the case to inspect its pinned flows, incident summaries, and replay minutes. **Revision history** keeps each saved explanation and decision with the actor, time, reason, and pins used for that revision.
+3. Create a reviewer invitation and send the one-time code to the intended reviewer. The reviewer opens **Casebook** on the same NetraIDS deployment in their own browser session and redeems the code there. Invitations expire after one hour. The owner can remove a reviewer from the case.
+4. If another reviewer saves first, review the newer revision in the conflict message before applying your edits. Each save records a new revision only when it is based on the current version.
+
+Owners choose pins and manage invitations. Reviewers can edit the case and inspect its pinned records from **Casebook**. Access to a case leaves the source capture, its full replay and CSV download, other cases, and private incident notes under their original permissions.
+
+Casebook keeps references to the source evidence. A capture's retention or deletion still governs the records. When the original results are gone, the case and revision history remain and their pins report that the records are unavailable. Store the case database, capture store, and analysis-session signing key together when backing up or moving a durable deployment.
+
+## Share and verify a case evidence package
+
+1. In **Casebook**, open a case you own. Under **Revision history**, choose a **Saved revision** and select **Download evidence package**. Save any edits you want to include before choosing the revision. The source capture must still be available in durable storage.
+2. Copy the SHA-256 manifest digest shown after export. An authenticated API download returns the same digest in the `X-Evidence-SHA256` response header. Send the ZIP to the reviewer and communicate the digest through a separate authenticated channel, such as an established internal messaging account. The reviewer uses that independently received digest to verify the archive.
+3. From the NetraIDS source directory, run the command below against the ZIP as exported, using the independently received digest. The verifier uses the Python standard library and reads the ZIP directly. It exits with an error if the manifest digest differs or a packaged file fails its integrity check.
+
+```bash
+python3 -m src.evidence_package /path/to/case-evidence.zip --expected-sha256 "$trusted_digest"
+```
+
+After verification, open `report.txt` and look up its finding IDs in `evidence.json`. The versioned `shareable-v1` profile includes the saved revision and decision, capture and model fingerprints, policy version and fingerprint, and summaries of the pinned records. Flow summaries retain the original flow number and signal names. Incident summaries give the grouping reason, recorded minute when available, and counts. Replay summaries give the UTC bounds and counts for the pinned minute. The archive omits endpoints, raw flow rows, analyst prose, member identities, source file names and paths, and credentials.
+
+`manifest.json` records the SHA-256 and byte count of the report and machine-readable evidence. Both JSON files use UTF-8, sorted object keys, and compact separators. The SHA-256 of `evidence.json` is the canonical evidence fingerprint. Re-exporting the same saved revision with the same profile yields the same fingerprint. A downloaded archive remains verifiable offline after the source capture expires or is deleted.
 
 ## Enable operator controls, feeds, and an outbox
 

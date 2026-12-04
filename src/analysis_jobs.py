@@ -347,7 +347,7 @@ class AnalysisJobManager:
             "expires_at": _iso(job.expires_at),
         }
         if include_result and job.result is not None:
-            status["result"] = job.result
+            status["result"] = self._result_with_recording_matches(job)
         if job.error is not None:
             status["error"] = job.error
         if job.submission_id is not None:
@@ -359,6 +359,35 @@ class AnalysisJobManager:
             status["upload_bytes_received"] = job.upload_bytes_received
             status["retention_seconds"] = job.retention_seconds
         return status
+
+    def _result_with_recording_matches(self, job):
+        result = job.result
+        quality = result.get("capture_quality")
+        capture = result.get("analysis_manifest", {}).get("capture", {})
+        digest = capture.get("sha256")
+        if quality is None or not digest:
+            return result
+
+        # Resolve matches against the current private history. This also covers
+        # simultaneous submissions and avoids retaining links after deletion.
+        matches = []
+        for candidate in self._jobs.values():
+            if (
+                candidate.id == job.id or candidate.owner != job.owner
+                or candidate.deleted or candidate.state != "completed" or candidate.result is None
+            ):
+                continue
+            candidate_capture = candidate.result.get("analysis_manifest", {}).get("capture", {})
+            if candidate_capture.get("sha256") == digest:
+                matches.append({"analysis_id": candidate.id, "filename": candidate.filename})
+        matches.sort(key=lambda match: match["analysis_id"])
+        return {
+            **result,
+            "capture_quality": {
+                **quality,
+                "provenance": {**quality["provenance"], "duplicate_recordings": matches},
+            },
+        }
 
     def _reap(self):
         if self._storage_failed:
@@ -389,8 +418,14 @@ class AnalysisJobManager:
                 except JobError:
                     LOGGER.error("Could not persist the expiration of private analysis artifacts")
 
+    def session_owner(self, token: str) -> str:
+        """Authenticate a private session for an internal workspace service."""
+        return self._owner(token)
+
     def _owned_job(self, token, job_id):
-        owner = self._owner(token)
+        return self._job_for_owner(self._owner(token), job_id)
+
+    def _job_for_owner(self, owner, job_id):
         self._check_open()
         self._reap()
         job = self._jobs.get(job_id)
@@ -739,10 +774,17 @@ class AnalysisJobManager:
         with self._lock:
             return self._result_path(self._owned_job(token, job_id), suffix)
 
-    @contextmanager
     def result_file(self, token: str, job_id: str, suffix: str):
+        return self._result_file_for_owner(self._owner(token), job_id, suffix)
+
+    def case_evidence_file(self, source_owner: str, job_id: str):
+        """Lease evidence after the case service verifies membership and pin scope."""
+        return self._result_file_for_owner(source_owner, job_id, ".sqlite3")
+
+    @contextmanager
+    def _result_file_for_owner(self, owner: str, job_id: str, suffix: str):
         with self._lock:
-            job = self._owned_job(token, job_id)
+            job = self._job_for_owner(owner, job_id)
             path = self._result_path(job, suffix)
             job.readers += 1
         try:

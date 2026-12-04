@@ -103,6 +103,12 @@ class CaptureModelComparison:
             "artifact_sha256": self.artifact_sha256,
             "total_flows": len(frame),
             "labeled_flows": labeled_flows,
+            "coverage": {
+                "total_rows": len(frame),
+                "scored_rows": len(frame),
+                "labeled_rows": labeled_flows,
+                "evaluated_rows": labeled_flows,
+            },
             "models": models,
         }
 

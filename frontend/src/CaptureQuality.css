@@ -1,0 +1,64 @@
+.forensics-card.capture-quality {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 28px);
+  margin-bottom: 24px;
+  scroll-margin-top: 125px;
+}
+
+.capture-quality-link { text-decoration: none; }
+
+.capture-quality-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.capture-quality-heading svg { flex-shrink: 0; color: var(--accent); }
+.capture-quality-heading h2 { font: 650 clamp(1.2rem, 2.5vw, 1.55rem)/1.3 var(--sora); }
+.capture-quality-heading p, .capture-quality-note { color: var(--text-3); font-size: 0.86rem; }
+
+.capture-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+
+.capture-quality-block {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(10px, 2vw, 16px);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.capture-quality h3 { font: 650 0.98rem/1.35 var(--sora); }
+.capture-quality :where(dt, dd, code, li) { overflow-wrap: anywhere; }
+.capture-quality-counts, .capture-quality-facts { display: flex; flex-wrap: wrap; gap: 8px 19px; margin: 0; }
+.capture-quality :where(.capture-quality-counts, .capture-quality-facts) dt { color: var(--text-3); font-size: 0.8rem; }
+.capture-quality :where(.capture-quality-counts, .capture-quality-facts) dd { margin: 0; font: 600 0.9rem/1.4 var(--mono); }
+
+.capture-quality-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.capture-quality-table :where(th, td) { padding: 5px 4px; text-align: start; }
+.capture-quality-table :where(th:not(:first-child), td) { text-align: end; }
+.capture-quality-table thead th { color: var(--text-3); font-weight: 600; }
+.capture-quality-table td { font-variant-numeric: tabular-nums; }
+.capture-quality-table tbody tr { border-top: 1px solid var(--border); }
+.capture-quality-table-scroll { overflow-x: auto; }
+.capture-quality-table-scroll .capture-quality-table { min-width: 570px; }
+.capture-quality-table-scroll .capture-quality-recordings { min-width: 0; overflow-wrap: anywhere; }
+.capture-quality-recordings :nth-child(2) { text-align: start; }
+
+.capture-quality-disclosure { min-width: 0; padding-block-start: 10px; border-top: 1px solid var(--border-md); }
+.capture-quality-disclosure > summary { width: fit-content; color: var(--text-2); font-weight: 650; cursor: pointer; }
+.capture-quality-disclosure > :not(summary) { margin-block-start: 8px; }
+.capture-quality-disclosure .capture-quality-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.capture-quality-duplicates { padding-inline-start: 20px; color: var(--text-2); }

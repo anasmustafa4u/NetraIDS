@@ -130,6 +130,10 @@
 }
 .replay-legend span + span::before { background: var(--warn); }
 
+.replay-analysis-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 0.85rem; }
+.replay-analysis-links a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+#replay-topology, #replay-comparison { scroll-margin-top: 9rem; }
+
 .replay-window-time { margin-top: 4px; font: 0.8rem/1.5 var(--mono); }
 .replay-evidence .data-table-wrap { margin: 0; }
 .replay-findings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -144,8 +148,43 @@
 .replay-finding-list p { color: var(--text-3); font-size: 0.82rem; }
 .replay-finding-list ul { margin: 4px 0 0; padding-inline-start: 18px; color: var(--text-2); }
 
+.replay-comparison { display: grid; gap: 12px; }
+.replay-comparison h3 { display: flex; align-items: center; gap: 8px; font: 650 1.12rem/1.3 var(--sora); }
+.replay-comparison h3 svg { color: var(--accent); }
+.replay-comparison-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.replay-comparison-slot {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  justify-items: start;
+  gap: 9px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.replay-comparison-slot legend { padding-inline: 5px; color: var(--text); font-weight: 650; }
+.replay-comparison-slot button { display: inline-flex; align-items: center; gap: 6px; }
+.replay-comparison-slot label { display: grid; gap: 4px; width: 100%; color: var(--text-2); font-size: 0.85rem; }
+.replay-comparison-slot input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.replay-comparison-table caption { padding: 8px 10px; color: var(--text-2); text-align: start; }
+.replay-comparison-table th { min-width: 6.5rem; white-space: normal; overflow-wrap: anywhere; }
+.replay-comparison-table tr:has(button[aria-pressed="true"]) { background: var(--accent-dim); }
+
 @media (max-width: 800px) {
   .replay-findings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 580px) {
+  .replay-comparison-slots { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

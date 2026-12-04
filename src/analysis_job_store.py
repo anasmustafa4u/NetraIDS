@@ -12,6 +12,7 @@ if os.name == "posix":
     import fcntl
 
 
+CASEBOOK_FILENAME = "casebook.sqlite3"
 _JOB_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 _RECORD_NAME = "job.json"
 _KEY_NAME = "session.key"
@@ -78,7 +79,10 @@ class DurableAnalysisStore:
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
         except FileNotFoundError:
-            if any(_JOB_ID.fullmatch(child.name) for child in self.directory.iterdir()):
+            if any(
+                child.name == CASEBOOK_FILENAME or _JOB_ID.fullmatch(child.name)
+                for child in self.directory.iterdir()
+            ):
                 raise RuntimeError("The durable analysis signing key is missing.")
             secret = secrets.token_bytes(32)
             _replace_file(path, secret)

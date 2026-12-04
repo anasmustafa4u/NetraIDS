@@ -4,6 +4,36 @@ export const BEHAVIORS = [
   ["is_target_flood_activity", "Target flood"],
 ];
 
+export const FLOW_SIGNAL_OPTIONS = [
+  ["all", "All flows"],
+  ["primary", "Primary detector"],
+  ["known", "Known attack classes"],
+  ["binary", "Binary attack signals"],
+  ["anomaly", "Statistical anomalies"],
+  ["behavioral", "All behavioral events"],
+  ["source", "Source bursts"],
+  ["multiport", "Multiport activity"],
+  ["target", "Target floods"],
+  ["agreement", "Model agreements"],
+  ["disagreement", "Model disagreements"],
+];
+
+const SHARED_FEATURE_EXCLUSIONS = {
+  conflicting_columns: "Conflicting columns",
+  duration_unit_conflict: "Conflicting duration units",
+  duration_unit_mismatch: "Duration unit mismatch",
+  duration_unit_unknown: "Unknown duration unit",
+  inconsistent_counters: "Inconsistent packet or payload counts",
+  invalid_features: "Invalid or missing feature values",
+  missing_required_columns: "Missing required feature columns",
+  unsupported_address_family: "Unsupported address family",
+  unsupported_protocol: "Unsupported protocol",
+};
+
+export function sharedFeatureExclusionLabel(reason) {
+  return SHARED_FEATURE_EXCLUSIONS[reason] ?? reason.replaceAll("_", " ");
+}
+
 export function binaryScore(flow) {
   const score = flow.binary_classifier_score ?? flow.generalized_attack_probability;
   return Number.isFinite(score) ? score : null;

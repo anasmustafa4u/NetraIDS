@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight, Clock3, X } from "lucide-react";
 import { matchesSignal } from "./detection.mjs";
-import { BEHAVIORS, binaryScore, endpoint, flowLabel, observed } from "./evidence-utils.mjs";
+import { BEHAVIORS, binaryScore, endpoint, flowLabel, observed, sharedFeatureExclusionLabel } from "./evidence-utils.mjs";
 
 function Fact({ label, value }) {
   return <div className="modal-feature-item"><dt className="feature-key">{label}</dt><dd className="feature-val">{observed(value)}</dd></div>;
@@ -37,10 +37,12 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
   const verdict = flow.decision_label ?? flow.hybrid_status;
   const explanation = flow.decision_explanation;
   const imputed = flow.imputed_feature_count;
+  const sharedExclusion = flow.shared_feature_exclusion;
+  const durationUnitUnavailable = sharedExclusion?.startsWith("duration_unit_");
   const timestamp = observed(flow.timestamp);
   const missingPacketCounts = flow.forward_packet_count == null || flow.backward_packet_count == null;
   const showCoverageNote = timestamp === "Unavailable" || observed(flow.source_ip) === "Unavailable" ||
-    observed(flow.destination_ip) === "Unavailable" || missingPacketCounts || imputed > 0;
+    observed(flow.destination_ip) === "Unavailable" || missingPacketCounts || imputed > 0 || sharedExclusion;
 
   return (
     <dialog ref={dialogRef} className="modal-card flow-dialog evidence-inspector" aria-labelledby="flow-inspector-title" onClose={onClose}>
@@ -77,7 +79,7 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
           <dl className="evidence-flow-facts">
             <Fact label="Capture timestamp (UTC)" value={flow.timestamp} />
             <Fact label="IP protocol" value={flow.protocol} />
-            <Fact label="Duration (µs)" value={flow.flow_duration_us?.toLocaleString()} />
+            <Fact label="Duration (µs)" value={durationUnitUnavailable ? null : flow.flow_duration_us?.toLocaleString()} />
             <Fact label="Forward packets" value={flow.forward_packet_count?.toLocaleString()} />
             <Fact label="Backward packets" value={flow.backward_packet_count?.toLocaleString()} />
             {flow.actual_class_for_evaluation != null && <Fact label="Provided evaluation label" value={flow.actual_class_for_evaluation} />}
@@ -117,6 +119,7 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
             {(observed(flow.source_ip) === "Unavailable" || observed(flow.destination_ip) === "Unavailable") &&
               <p>A missing source or destination can limit the behavioral evidence for this flow.</p>}
             {imputed > 0 && <p>Random Forest preprocessing filled {imputed.toLocaleString()} feature values for this flow.</p>}
+            {sharedExclusion && <p>Shared feature exclusion · {sharedFeatureExclusionLabel(sharedExclusion)}</p>}
           </section>
         )}
       </div>

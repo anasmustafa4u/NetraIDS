@@ -11,6 +11,7 @@ const STAGES = {
   running: "Running capture analysis",
   converting: "Extracting flows from the capture",
   reading: "Reading flow records",
+  qualifying_capture: "Checking capture quality",
   predicting: "Running detectors",
   shadow_scoring: "Scoring shadow candidate",
   comparing_models: "Comparing models",

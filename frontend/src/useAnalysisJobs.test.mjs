@@ -295,3 +295,47 @@ test("history requests reuse the private session and accept a response without a
   assert.deepEqual(requests, [["/jobs", "GET"], ["/jobs/" + result.analysis_id + "/result", "DELETE"]]);
   browser.unmount();
 });
+
+test("Casebook requests share one fresh private session and keep the current revision on a conflict", async () => {
+  let finishSession;
+  let sessionRequests = 0;
+  const current = { id: "case-fixture", revision: 2 };
+  const detail = { message: "Another reviewer updated this case.", current };
+  const browser = mount({ async fetch(url, options) {
+    if (url === "/jobs/session") {
+      sessionRequests += 1;
+      return new Promise((resolve) => { finishSession = () => resolve(response({ token: owner })); });
+    }
+    assert.equal(options.headers.Authorization, "Bearer " + owner);
+    return url === "/cases" ? response({ cases: [] }) : response({ detail }, 409);
+  } });
+
+  const first = browser.jobs.casebookRequest("/cases");
+  const second = browser.jobs.casebookRequest("/cases/case-fixture", { method: "PATCH" });
+  assert.equal(sessionRequests, 1);
+  const conflict = assert.rejects(second, (error) => error.status === 409 &&
+    error.detail.current === current && error.message === detail.message);
+  finishSession();
+  assert.deepEqual(await first, { cases: [] });
+  await conflict;
+  assert.equal(browser.stored().token, owner);
+  browser.unmount();
+});
+
+test("Casebook package requests read binary responses with private access and preserve API errors", async () => {
+  const path = "/cases/case-fixture/revisions/1/evidence-package";
+  const packageResponse = new Response("fixture", { headers: {
+    "Content-Type": "application/zip", "X-Evidence-SHA256": "a".repeat(64),
+  } });
+  const browser = mount({ storage: ownerStorage(), async fetch(url, options) {
+    assert.equal(options.headers.Authorization, `Bearer ${owner}`);
+    return url === path ? packageResponse : response({ detail: "The source capture has expired." }, 410);
+  } });
+
+  const readPackage = async (reply) => [reply.headers.get("X-Evidence-SHA256"), await (await reply.blob()).text()];
+  assert.deepEqual(await browser.jobs.casebookRequest(path, {}, readPackage), ["a".repeat(64), "fixture"]);
+  await assert.rejects(browser.jobs.casebookRequest(path + "/expired", {}, readPackage), {
+    status: 410, message: "The source capture has expired.",
+  });
+  browser.unmount();
+});

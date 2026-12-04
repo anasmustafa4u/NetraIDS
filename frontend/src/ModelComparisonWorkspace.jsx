@@ -3,6 +3,7 @@ import { ArrowDownToLine, BarChart3, HardDrive, Rows3 } from "lucide-react";
 import {
   comparisonFilename, falseAlertScale, formatComparisonRate, isRate, predictionDistribution,
 } from "./model-comparison.mjs";
+import { sharedFeatureExclusionLabel } from "./evidence-utils.mjs";
 import useEvidencePage from "./useEvidencePage.js";
 import "./ModelComparisonWorkspace.css";
 
@@ -17,6 +18,11 @@ const POLICY_COMPONENTS = { random_forest: "Random Forest", binary_classifier: "
 
 function count(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString() : "Unavailable";
+}
+
+function countDifference(total, subset) {
+  return Number.isSafeInteger(total) && Number.isSafeInteger(subset) && subset >= 0 && subset <= total
+    ? total - subset : null;
 }
 
 function words(value) {
@@ -51,7 +57,10 @@ function Population({ population, reference, benchmark }) {
     ? population.eligible_rows / population.total_rows : null;
   const exclusions = Object.entries(population.exclusions ?? {});
   const facts = [
-    ["Input flows", population.total_rows], ["Eligible flows", population.eligible_rows], ["Labeled eligible flows", population.labeled_rows],
+    ["Input flows", population.total_rows], ["Eligible flows", population.eligible_rows],
+    ["Excluded flows", countDifference(population.total_rows, population.eligible_rows)],
+    ["Labeled eligible flows", population.labeled_rows],
+    ["Unlabeled eligible flows", countDifference(population.eligible_rows, population.labeled_rows)],
     ["Labeled attack flows", population.attack_rows], ["Labeled benign flows", population.benign_rows],
   ];
 
@@ -83,7 +92,7 @@ function Population({ population, reference, benchmark }) {
           {groups.map((group) => <li key={group}><code>{group}</code></li>)}
         </ul>}
         {exclusions.length > 0 && <dl className="comparison-exclusions">
-          {exclusions.map(([reason, rows]) => <div key={reason}><dt>{words(reason)}</dt><dd>{count(rows)} excluded</dd></div>)}
+          {exclusions.map(([reason, rows]) => <div key={reason}><dt>{sharedFeatureExclusionLabel(reason)}</dt><dd>{count(rows)} excluded</dd></div>)}
         </dl>}
       </details>
     </section>
@@ -159,6 +168,7 @@ function Predictions({ models }) {
             <div className="comparison-model-name"><ModelName model={model} /></div>
             {distribution ? <div className="comparison-distribution">
               <dl>
+                <div><dt>Scored flows</dt><dd>{count(distribution.attack + distribution.benign)}</dd></div>
                 <div><dt>Predicted attack</dt><dd>{count(distribution.attack)}</dd></div>
                 <div><dt>Predicted benign</dt><dd>{count(distribution.benign)}</dd></div>
               </dl>
@@ -255,7 +265,9 @@ function Report({ report }) {
               <button type="button" aria-pressed={view === "predictions"} onClick={() => setView("predictions")}>Prediction counts</button>
             </div>}
           </div>
-          {!hasLabels && hasScores && <p className="comparison-muted">The eligible flows have no ground-truth labels. The chart shows the distribution of model decisions.</p>}
+          {!hasLabels && <p className="comparison-muted">{population.labeled_rows === 0
+            ? "Accuracy unavailable. No eligible flows have ground-truth labels."
+            : "Accuracy unavailable. Ground-truth label coverage is unavailable."}</p>}
           {showMetrics ? <Metrics models={models} population={population} /> : <Predictions models={models} />}
           <ModelDetails models={models} hasLabels={hasLabels} />
         </section>

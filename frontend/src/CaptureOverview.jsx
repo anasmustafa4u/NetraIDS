@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUpRight,
   BarChart3,
+  ClipboardCheck,
   ClipboardList,
   Clock3,
   Download,
@@ -184,6 +185,9 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
           <button type="button" className="export-csv-btn" onClick={onCompare}>
             <BarChart3 size={16} aria-hidden="true" /> Compare models
           </button>
+          <a href="#capture-quality" className="export-csv-btn capture-quality-link">
+            <ClipboardCheck size={16} aria-hidden="true" /> Capture quality
+          </a>
           <button type="button" className="export-csv-btn open-evidence-btn" data-cursor="inspect" onClick={() => onInspect("all")}>
             <Eye size={16} aria-hidden="true" /> Open flow evidence
           </button>

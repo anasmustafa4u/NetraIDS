@@ -138,12 +138,13 @@ def _equivalent_columns(left, right, *, numeric):
     return bool((a.notna() & b.notna() & a.eq(b).fillna(False)).all())
 
 
-def normalize_flow_columns(data, expected_columns=(), convert_time_units=True):
+def normalize_flow_columns(data, expected_columns=(), convert_time_units=True, *, normalize_counts=True):
     """Resolve verified aliases and validate duplicate representations.
 
     The flag describes the input's units, independently of its header names.
     Set it for Python CICFlowMeter output (seconds) and leave it off for
     CIC-IDS flow CSVs (microseconds). Packet and byte rates stay per second.
+    Defer count normalization when auditing invalid source values.
     """
     if not isinstance(data, pd.DataFrame):
         raise TypeError("Flow data must be a pandas DataFrame.")
@@ -209,9 +210,10 @@ def normalize_flow_columns(data, expected_columns=(), convert_time_units=True):
             raise ValueError(f"Conflicting flow columns for {base!r}: the CIC duplicate differs.")
     elif duplicate in expected_names and base in normalized.columns:
         normalized[duplicate] = normalized[base]
-    for column in PACKET_COUNT_FEATURES:
-        if column in normalized.columns:
-            normalized[column] = normalize_packet_counts(normalized[column])
+    if normalize_counts:
+        for column in PACKET_COUNT_FEATURES:
+            if column in normalized.columns:
+                normalized[column] = normalize_packet_counts(normalized[column])
     if convert_time_units:
         for column in _SECOND_TO_MICROSECOND_FEATURES:
             if column in normalized.columns:

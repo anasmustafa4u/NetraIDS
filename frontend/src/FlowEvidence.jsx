@@ -4,26 +4,13 @@ import {
 } from "lucide-react";
 import EvidenceArrival from "./EvidenceArrival.jsx";
 import { hasPrimaryModel, matchesSignal } from "./detection.mjs";
-import { BEHAVIORS, binaryScore, endpoint, flowLabel, observed } from "./evidence-utils.mjs";
+import { BEHAVIORS, FLOW_SIGNAL_OPTIONS, binaryScore, endpoint, flowLabel, observed } from "./evidence-utils.mjs";
 import FlowInspector from "./FlowInspector.jsx";
 import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./EvidenceWorkspace.css";
 
 const PAGE_SIZE = 25;
 const EVENT_PAGE_SIZE = 5;
-const SIGNALS = [
-  ["all", "All flows"],
-  ["primary", "Primary detector"],
-  ["known", "Known attack classes"],
-  ["binary", "Binary attack signals"],
-  ["anomaly", "Statistical anomalies"],
-  ["behavioral", "All behavioral events"],
-  ["source", "Source bursts"],
-  ["multiport", "Multiport activity"],
-  ["target", "Target floods"],
-  ["agreement", "Model agreements"],
-  ["disagreement", "Model disagreements"],
-];
 const COVERAGE = [
   ["timestamp", "Usable capture timestamps"],
   ["source_ip", "Source addresses"],
@@ -335,7 +322,7 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
 function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onExport, trackedFlowNumber, onTraceFlow }) {
   const fullCapture = Boolean(results.evidence_summary && results.analysis_id);
   const showPrimary = hasPrimaryModel(results);
-  const signals = SIGNALS.filter(([value]) => value !== "primary" || showPrimary);
+  const signals = FLOW_SIGNAL_OPTIONS.filter(([value]) => value !== "primary" || showPrimary);
   const [signal, setSignal] = useState(() => signals.some(([value]) => value === initialSignal) ? initialSignal : "all");
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");

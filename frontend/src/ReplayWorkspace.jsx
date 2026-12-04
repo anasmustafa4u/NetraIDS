@@ -4,6 +4,8 @@ import { hasPrimaryModel } from "./detection.mjs";
 import EvidenceArrival from "./EvidenceArrival.jsx";
 import { FlowTable, PageControls, RequestState } from "./FlowEvidence.jsx";
 import FlowInspector from "./FlowInspector.jsx";
+import ReplayComparison from "./ReplayComparison.jsx";
+import TopologyWorkspace from "./TopologyWorkspace.jsx";
 import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./ReplayWorkspace.css";
 
@@ -115,7 +117,7 @@ function ReplayFindingList({ type, data, page, onPage }) {
 }
 
 function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loading, showPrimary,
-  trackedFlowNumber, focusTrackedFlow }) {
+  trackedFlowNumber, focusTrackedFlow, children }) {
   const [selection, setSelection] = useState(null);
   if (selection && selection.index !== position.index) setSelection(null);
   const selectedFlow = selection?.index === position.index ? selection.flow : null;
@@ -147,6 +149,7 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
         <PageControls label="replay flow" noun="flows" page={position.flowPage} pageSize={FLOW_PAGE_SIZE}
           total={flows?.total ?? null} onChange={(page) => onPage("flowPage", page)} keepControls />
       </section>
+      {children}
       <div className="replay-findings-grid">
         <ReplayFindingList type="events" data={events} page={position.eventPage} onPage={(page) => onPage("eventPage", page)} />
         <ReplayFindingList type="incidents" data={incidents} page={position.incidentPage} onPage={(page) => onPage("incidentPage", page)} />
@@ -167,6 +170,7 @@ function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
   const [focusTrackedFlow, setFocusTrackedFlow] = useState(Boolean(investigation));
   const [playRequested, setPlayRequested] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [topologySignal, setTopologySignal] = useState("all");
   const { index, flowPage, eventPage, incidentPage } = position;
   const total = overview.data?.total_windows ?? 0;
   const request = useEvidencePage(summary.total_windows > 0 ? analysisPath(apiBase, results, `replay/windows/${index}`, {
@@ -214,8 +218,9 @@ function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
         <header className="replay-heading">
           <div><h2 id="replay-title"><Clock3 size={21} aria-hidden="true" /> Capture replay</h2><p>{results.filename}</p></div>
           <dl aria-label="Replay coverage">
+            <div><dt>Analyzed flows</dt><dd>{results.total_flows?.toLocaleString() ?? "Unavailable"}</dd></div>
             <div><dt>Timed flows</dt><dd>{summary.timed_flows.toLocaleString()}</dd></div>
-            {summary.untimed_flows > 0 && <div><dt>Flows without a replay timestamp</dt><dd>{summary.untimed_flows.toLocaleString()}</dd></div>}
+            <div><dt>Flows without a replay timestamp</dt><dd>{summary.untimed_flows.toLocaleString()}</dd></div>
           </dl>
         </header>
         <RequestState request={overview} label="capture timeline" />
@@ -223,11 +228,23 @@ function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
         {overview.data && <ReplayControls overview={overview.data} snapshot={snapshot?.window} index={index} speed={speed}
           direction={position.direction} playing={playing} onSpeed={setSpeed} onPlay={togglePlayback} onSeek={seek}
           failed={Boolean(request.error)} />}
+        {total > 0 && <nav className="replay-analysis-links" aria-label="Replay analysis tools">
+          <a href="#replay-topology" onClick={pauseForInteraction}>Network topology</a>
+          <a href="#replay-comparison" onClick={pauseForInteraction}>Compare replay windows</a>
+        </nav>}
       </section>
       <RequestState request={{ ...request, retry: () => { setPlayRequested(false); request.retry(); } }} label="window evidence" />
       {total > 0 && <ReplayEvidence snapshot={snapshot} position={position} provenance={results.evidence_summary.provenance}
         loading={request.loading} showPrimary={hasPrimaryModel(results)} onPage={changePage} onPause={pauseForInteraction}
-        trackedFlowNumber={investigation?.flowNumber} focusTrackedFlow={focusTrackedFlow} />}
+        trackedFlowNumber={investigation?.flowNumber} focusTrackedFlow={focusTrackedFlow}>
+        <div id="replay-topology" tabIndex={-1}>
+          <TopologyWorkspace results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders}
+            resource={`replay/windows/${index}`} scopeLabel={snapshot ? utc(snapshot.window.start) : `Recorded minute ${index + 1}`}
+            signal={topologySignal} onSignalChange={setTopologySignal} onInteract={pauseForInteraction} />
+        </div>
+        <ReplayComparison results={results} apiBase={apiBase} getAuthHeaders={getAuthHeaders} minute={snapshot?.window}
+          currentSignal={topologySignal} formatTime={utc} onInteract={pauseForInteraction} />
+      </ReplayEvidence>}
     </div>
   );
 }

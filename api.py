@@ -34,14 +34,18 @@ from sklearn.metrics import (
     recall_score,
 )
 
-from src.evidence_store import FLOW_SIGNALS, query_events, query_flows, store_evidence
+from src.evidence_package import DIGEST_HEADER, EvidencePackageError, build_evidence_package
+from src.evidence_store import FLOW_SIGNALS, query_events, query_flows, read_flow_signals, store_evidence
+from src.analysis_job_store import CASEBOOK_FILENAME
 from src.analysis_jobs import AnalysisJobManager, JobError
+from src.casebook import Casebook, CasebookError
 from src.capture_model_comparison import CaptureComparisonInputError, load_capture_comparison
+from src.capture_quality import build_capture_quality, qualify_capture_features, read_capture_csv
 from src.detection_policy import describe_detection_policy
 from src.detection_policy_metrics import evaluate_detection_policy
 from src.evaluation_metrics import build_evaluation_summary
 from src.flow_feed import FlowFeedError, copy_flow_snapshot, get_flow_snapshot, list_flow_snapshots
-from src.flow_contract import normalize_flow_labels, read_flow_csv
+from src.flow_contract import PACKET_COUNT_FEATURES, normalize_flow_labels, normalize_packet_counts
 from src.hybrid_detector import MODEL_DIR, FlowFeatureInputError, HybridNIDS
 from src.incident_store import FeedbackConflict, IncidentNotFound, query_incidents, read_incident, record_feedback
 from src.model_comparison import ResearchComparison
@@ -60,9 +64,9 @@ from src.replay_store import (
     read_replay_window,
 )
 from src.serving_bundle import ServingCatalog, score_capture
-from src.serving_flow_features import serving_flow_features
 from src.serving_registry import ServingRegistry
 from src.siem_export import SiemExportError, build_siem_export, publish_siem_export
+from src.topology_store import TopologyError, compare_topology_windows, read_topology, read_topology_flows
 from src.traffic_features import (
     PORT_DIVERSITY_THRESHOLD,
     behavioral_flow_metadata,
@@ -136,7 +140,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[REQUEST_ID_HEADER],
+    expose_headers=[REQUEST_ID_HEADER, DIGEST_HEADER],
 )
 request_observability = RequestObservability()
 app.middleware("http")(request_observability.observe)
@@ -303,12 +307,19 @@ def _compare_uploaded_models(features, actual_labels, checkpoint):
             return capture_comparison.compare(features, labels, checkpoint=checkpoint)
         except CaptureComparisonInputError as exc:
             reason = str(exc)
+    labeled = 0 if actual_labels is None else int(actual_labels.notna().sum())
     return {
         "schema_version": 1,
         "status": "unavailable",
         "reason": reason,
         "total_flows": len(features),
-        "labeled_flows": 0 if actual_labels is None else int(actual_labels.notna().sum()),
+        "labeled_flows": labeled,
+        "coverage": {
+            "total_rows": len(features),
+            "scored_rows": 0,
+            "labeled_rows": labeled,
+            "evaluated_rows": 0,
+        },
     }
 
 
@@ -405,7 +416,7 @@ def _run_detection_pipeline(
     except OSError as exc:
         raise HTTPException(status_code=400, detail="Could not read the original capture.") from exc
     try:
-        df = read_flow_csv(
+        df = read_capture_csv(
             data_path,
             low_memory=False,
             nrows=MAX_JOB_ROWS + 1,
@@ -433,6 +444,7 @@ def _run_detection_pipeline(
             df,
             active.feature_columns,
             convert_time_units=suffix in PCAP_SUFFIXES,
+            normalize_counts=False,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -448,6 +460,11 @@ def _run_detection_pipeline(
                 "CIC-IDS-compatible flow CSV or PCAP."
             ),
         )
+
+    packet_count_columns = df.columns.intersection(PACKET_COUNT_FEATURES)
+    packet_count_observations = df.loc[:, packet_count_columns].copy()
+    for column in packet_count_columns:
+        df[column] = normalize_packet_counts(packet_count_observations[column])
 
     # Preserve labels separately; never pass them as prediction targets or features
     actual_labels = None
@@ -493,9 +510,10 @@ def _run_detection_pipeline(
         if flag_column in results_df.columns:
             legacy_model_flags |= results_df[flag_column].fillna(False).astype(bool)
 
-    serving_features = None
-    if research_comparison is not None or (serving_snapshot and (serving_snapshot.active or serving_snapshot.shadow)):
-        serving_features = serving_flow_features(model_features, converted_pcap=suffix in PCAP_SUFFIXES)
+    if checkpoint is not None:
+        checkpoint("qualifying_capture")
+    eligible, exclusions, units = qualify_capture_features(model_features, converted_pcap=suffix in PCAP_SUFFIXES)
+    serving_features = eligible, exclusions
     model_serving = _capture_serving(serving_snapshot, serving_features, results_df, legacy_model_flags, checkpoint=checkpoint)
 
     capture_filename = PureWindowsPath(original_filename).name
@@ -769,6 +787,14 @@ def _run_detection_pipeline(
     detection_policy["evaluation"] = evaluate_detection_policy(
         actual_labels, results_df, flow_metadata.reset_index(drop=True), detection_policy,
     )
+    capture_quality = build_capture_quality(
+        df,
+        metadata=flow_metadata, labels=actual_labels, predicted_labels=predicted_labels,
+        eligible=eligible, reasons=exclusions, units=units, filename=capture_filename,
+        capture_format=capture_format, capture_sha256=capture_sha256, detector=detector_provenance,
+        packet_count_observations=packet_count_observations,
+        imputed_feature_count=results_df.get("imputed_feature_count"),
+    )
     analysis_manifest = {
         "schema_version": 1,
         "capture": {
@@ -803,7 +829,7 @@ def _run_detection_pipeline(
             evidence_summary = store_evidence(
                 staged_evidence, results_df, df, active,
                 behavioral_alerts, target_flood_alerts, target_flood_flags,
-                checkpoint=checkpoint, metadata=flow_metadata,
+                checkpoint=checkpoint, metadata=flow_metadata, shared_feature_exclusions=exclusions,
             )
             if checkpoint is not None:
                 checkpoint("building_evidence")
@@ -842,6 +868,7 @@ def _run_detection_pipeline(
         "evaluation": evaluation,
         "generalization_evaluation": generalization_evaluation,
         "evaluation_summary": evaluation_summary,
+        "capture_quality": capture_quality,
         "capture_model_comparison": comparison,
         "model_comparison": model_comparison,
         "model_monitoring": model_monitoring,
@@ -946,14 +973,18 @@ def simulate_stream():
     }
 
 
-def _flow_page(path, *, q, signal, event_id, flow_number, limit, offset):
+def _validate_flow_signal(signal):
     if signal not in FLOW_SIGNALS:
         raise HTTPException(
             status_code=422,
             detail=f"Unknown flow signal. Use one of: {', '.join(FLOW_SIGNALS)}.",
         )
+    return signal
+
+
+def _flow_page(path, *, q, signal, event_id, flow_number, limit, offset):
     return query_flows(
-        path, q=q, signal=signal, event_id=event_id,
+        path, q=q, signal=_validate_flow_signal(signal), event_id=event_id,
         flow_number=flow_number, limit=limit, offset=offset,
     )
 
@@ -1090,9 +1121,13 @@ job_manager = AnalysisJobManager(
     max_result_ttl=int(os.getenv("NETRA_MAX_RESULT_TTL_SECONDS", "86400")),
 )
 
+casebook = Casebook(RESULTS_DIR / "jobs" / "durable-v1" / CASEBOOK_FILENAME) if DURABLE_JOBS else None
 
+
+@app.exception_handler(TopologyError)
+@app.exception_handler(CasebookError)
 @app.exception_handler(JobError)
-async def handle_job_error(_request: Request, exc: JobError):
+async def handle_job_error(_request: Request, exc: JobError | CasebookError | TopologyError):
     headers = {"Cache-Control": "no-store"}
     if exc.status_code == 401:
         headers["WWW-Authenticate"] = "Bearer"
@@ -1543,6 +1578,73 @@ def job_replay_position(
             raise JobError(404, "Flow not found in this analysis.") from exc
 
 
+TopologyLimit = Annotated[int, Query(ge=1, le=100)]
+TopologyOffset = Annotated[int, Query(ge=0, le=2_147_483_647)]
+TopologyEndpoint = Annotated[str, Query(min_length=1, max_length=2049)]
+TopologyComparisonIndex = Annotated[int, Query(ge=0, le=2_147_483_647)]
+
+
+def _topology_signal(signal: str = Query("all", max_length=32)):
+    return _validate_flow_signal(signal)
+
+
+@jobs.get("/{job_id}/replay/windows/{window_index}/topology")
+def job_window_topology(
+    job_id: str, window_index: ReplayWindowIndex, limit: TopologyLimit = 20, offset: TopologyOffset = 0,
+    signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return read_topology(path, "window", window_index, signal=signal, limit=limit, offset=offset)
+
+
+@jobs.get("/{job_id}/replay/windows/{window_index}/topology/flows")
+def job_window_topology_flows(
+    job_id: str, window_index: ReplayWindowIndex, source: TopologyEndpoint, destination: TopologyEndpoint,
+    limit: TopologyLimit = 25, offset: TopologyOffset = 0,
+    signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return read_topology_flows(
+            path, "window", window_index, source=source, destination=destination, signal=signal, limit=limit, offset=offset,
+        )
+
+
+@jobs.get("/{job_id}/incidents/{incident_id}/topology")
+def job_incident_topology(
+    job_id: str, incident_id: IncidentId, limit: TopologyLimit = 20, offset: TopologyOffset = 0,
+    signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return read_topology(path, "incident", incident_id, signal=signal, limit=limit, offset=offset)
+
+
+@jobs.get("/{job_id}/incidents/{incident_id}/topology/flows")
+def job_incident_topology_flows(
+    job_id: str, incident_id: IncidentId, source: TopologyEndpoint, destination: TopologyEndpoint,
+    limit: TopologyLimit = 25, offset: TopologyOffset = 0,
+    signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return read_topology_flows(
+            path, "incident", incident_id, source=source, destination=destination, signal=signal, limit=limit, offset=offset,
+        )
+
+
+@jobs.get("/{job_id}/replay/topology/compare")
+def job_compare_window_topologies(
+    job_id: str, left_window: TopologyComparisonIndex, right_window: TopologyComparisonIndex,
+    left_signal: str = Query("all", max_length=32), right_signal: str = Query("all", max_length=32),
+    limit: TopologyLimit = 20, offset: TopologyOffset = 0, token: str = Depends(_job_token),
+):
+    left_signal = _validate_flow_signal(left_signal)
+    right_signal = _validate_flow_signal(right_signal)
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return compare_topology_windows(
+            path, left_window=left_window, right_window=right_window, left_signal=left_signal, right_signal=right_signal,
+            limit=limit, offset=offset,
+        )
+
+
 def _job_siem_export(token, job_id):
     status = job_manager.get(token, job_id)
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
@@ -1611,6 +1713,211 @@ def download_job_result(job_id: str, token: str = Depends(_job_token)):
 
 
 app.include_router(jobs)
+
+
+class CasePins(BaseModel, extra="forbid"):
+    flows: list[Annotated[int, Field(strict=True, ge=1, le=100_000)]] = Field(default_factory=list, max_length=25)
+    incidents: list[Annotated[str, Field(min_length=1, max_length=96)]] = Field(default_factory=list, max_length=15)
+    windows: list[Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]] = Field(default_factory=list, max_length=15)
+
+
+class CaseContent(BaseModel, extra="forbid"):
+    title: str = Field(min_length=1, max_length=160)
+    explanation: str = Field(default="", max_length=12_000)
+    decision: Literal["open", "investigating", "confirmed", "dismissed", "resolved"] = "open"
+    pins: CasePins = Field(default_factory=CasePins)
+    reason: str = Field(min_length=1, max_length=1_000)
+
+
+class CreateCase(CaseContent):
+    job_id: UUID
+
+
+class UpdateCase(CaseContent):
+    expected_revision: int = Field(strict=True, ge=1)
+
+
+class InviteReviewer(BaseModel, extra="forbid"):
+    label: str = Field(min_length=1, max_length=80)
+
+
+class RedeemCaseInvitation(BaseModel, extra="forbid"):
+    token: str = Field(min_length=16, max_length=128)
+
+
+def _case_actor(token: str = Depends(_job_token)):
+    if casebook is None:
+        raise JobError(503, "Casebook requires durable capture history. Start the backend with NETRA_DURABLE_JOBS=1.")
+    return job_manager.session_owner(token)
+
+
+def _case_content(body):
+    values = body.model_dump(exclude={"job_id", "expected_revision"})
+    for key in ("title", "reason"):
+        values[key] = values[key].strip()
+        if not values[key]:
+            raise JobError(422, f"A case {key} is required.")
+    values["pins"] = {kind: sorted(set(references)) for kind, references in values["pins"].items()}
+    return values
+
+
+def _read_case_pin(path, kind, ref):
+    if kind == "flows":
+        rows = _flow_page(path, q="", signal="all", event_id=None, flow_number=ref, limit=1, offset=0)["rows"]
+        if not rows:
+            raise JobError(404, "Flow not found in this analysis.")
+        return rows[0]
+    if kind == "incidents":
+        record = _incident_detail(path, ref, review_limit=0)
+        private_fields = {"reviews", "latest_review", "review_status", "review_total", "review_limit", "review_offset"}
+        return {field: value for field, value in record.items() if field not in private_fields}
+    summary = _replay_window(path, ref, {
+        "flow_limit": 0, "flow_offset": 0, "event_limit": 0, "event_offset": 0,
+        "incident_limit": 0, "incident_offset": 0,
+    })
+    return summary["window"]
+
+
+def _validate_case_pins(actor, job_id, pins):
+    with job_manager.case_evidence_file(actor, job_id) as path:
+        for kind, references in pins.items():
+            for ref in references:
+                try:
+                    _read_case_pin(path, kind, ref)
+                except JobError as exc:
+                    if exc.status_code in (404, 409):
+                        raise JobError(422, f"The selected {kind} reference {ref} is unavailable in this capture.") from exc
+                    raise
+
+
+cases = APIRouter(prefix="/cases", dependencies=[Depends(_private_job_headers)])
+
+
+@cases.get("")
+def list_investigation_cases(actor: str = Depends(_case_actor)):
+    return {"cases": casebook.list_cases(actor)}
+
+
+@cases.post("", status_code=201)
+def create_investigation_case(body: CreateCase, actor: str = Depends(_case_actor)):
+    content = _case_content(body)
+    job_id = str(body.job_id)
+    _validate_case_pins(actor, job_id, content["pins"])
+    return casebook.create(actor, job_id, **content)
+
+
+@cases.post("/invitations/accept")
+def accept_case_invitation(body: RedeemCaseInvitation, actor: str = Depends(_case_actor)):
+    return casebook.accept(actor, body.token)
+
+
+@cases.get("/{case_id}")
+def get_investigation_case(case_id: UUID, actor: str = Depends(_case_actor)):
+    return casebook.get(actor, str(case_id))
+
+
+@cases.patch("/{case_id}")
+def update_investigation_case(case_id: UUID, body: UpdateCase, actor: str = Depends(_case_actor)):
+    case_id = str(case_id)
+    content = _case_content(body)
+    current = casebook.get(actor, case_id)
+    if current["role"] == "owner" and current["revision"] == body.expected_revision:
+        added_pins = {
+            kind: [ref for ref in refs if ref not in current["pins"][kind]]
+            for kind, refs in content["pins"].items()
+        }
+        if any(added_pins.values()):
+            _validate_case_pins(actor, current["job_id"], added_pins)
+    return casebook.update(actor, case_id, body.expected_revision, **content)
+
+
+@cases.get("/{case_id}/history")
+def investigation_case_history(case_id: UUID, actor: str = Depends(_case_actor)):
+    return {"revisions": casebook.history(actor, str(case_id))}
+
+
+@cases.get(
+    "/{case_id}/revisions/{revision}/evidence-package", response_class=Response,
+    responses={200: {"content": {"application/zip": {}}}},
+)
+def download_case_evidence_package(
+    case_id: UUID, revision: Annotated[int, RoutePath(ge=1, le=(1 << 63) - 1)],
+    actor: str = Depends(_case_actor), token: str = Depends(_job_token),
+):
+    saved = casebook.export_revision(actor, str(case_id), revision)
+    job_id = saved["job_id"]
+    pins = saved["pins"]
+    try:
+        manifest = job_manager.get(token, job_id).get("result", {}).get("analysis_manifest", {})
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            flows = read_flow_signals(path, pins["flows"])
+            if len(flows) != len(pins["flows"]):
+                raise JobError(404, "A pinned flow is unavailable.")
+            incidents = [_read_case_pin(path, "incidents", ref) for ref in pins["incidents"]]
+            windows = [_read_case_pin(path, "windows", ref) for ref in pins["windows"]]
+    except JobError as exc:
+        if exc.status_code in (404, 409):
+            raise JobError(410, "This revision's source evidence is unavailable. The capture may have expired or been deleted.") from exc
+        raise
+
+    try:
+        content, digest = build_evidence_package(saved, manifest, flows, incidents, windows)
+    except EvidencePackageError as exc:
+        raise JobError(409, str(exc)) from exc
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="netra-case-{case_id}-r{revision}.zip"',
+            "Cache-Control": "no-store",
+            DIGEST_HEADER: digest,
+        },
+    )
+
+
+@cases.get("/{case_id}/evidence/{kind}/{ref}")
+def investigation_case_pin(
+    case_id: UUID, kind: Literal["flows", "incidents", "windows"],
+    ref: Annotated[str, RoutePath(min_length=1, max_length=96)], actor: str = Depends(_case_actor),
+):
+    item, source_owner = casebook.evidence_scope(actor, str(case_id))
+    pinned_ref = ref
+    if kind != "incidents":
+        if len(ref) > 10 or not ref.isascii() or not ref.isdigit():
+            raise JobError(404, "Evidence is not pinned to this case.")
+        pinned_ref = int(ref)
+    if pinned_ref not in item["pins"][kind]:
+        raise JobError(404, "Evidence is not pinned to this case.")
+    try:
+        with job_manager.case_evidence_file(source_owner, item["job_id"]) as path:
+            evidence = _read_case_pin(path, kind, pinned_ref)
+    except JobError as exc:
+        if exc.status_code in (404, 409):
+            raise JobError(410, "This pinned evidence is unavailable. The source capture may have expired or been deleted.") from exc
+        raise
+    return {"kind": kind, "ref": pinned_ref, "evidence": evidence}
+
+
+@cases.post("/{case_id}/invites", status_code=201)
+def invite_case_reviewer(case_id: UUID, body: InviteReviewer, actor: str = Depends(_case_actor)):
+    label = body.label.strip()
+    if not label:
+        raise JobError(422, "A reviewer label is required.")
+    return casebook.invite(actor, str(case_id), label)
+
+
+@cases.get("/{case_id}/members")
+def list_case_members(case_id: UUID, actor: str = Depends(_case_actor)):
+    return {"members": casebook.members(actor, str(case_id))}
+
+
+@cases.delete("/{case_id}/members/{member_id}", status_code=204)
+def revoke_case_reviewer(case_id: UUID, member_id: UUID, actor: str = Depends(_case_actor)):
+    casebook.revoke(actor, str(case_id), str(member_id))
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+app.include_router(cases)
 
 
 @app.post("/analyze", include_in_schema=False)

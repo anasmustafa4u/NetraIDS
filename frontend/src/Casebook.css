@@ -1,0 +1,190 @@
+.casebook-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.casebook-workspace {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.casebook-card {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: clamp(16px, 2.4vw, 28px);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.casebook-card h2 {
+  font: 650 1.24rem/1.35 var(--sora);
+}
+
+.casebook-card-header,
+.casebook-actions,
+.casebook-members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.casebook-card-header,
+.casebook-members li { justify-content: space-between; }
+
+.casebook-icon-button,
+.casebook-card-header h2,
+.casebook-conflict h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.casebook-icon-button svg,
+.casebook-card-header h2 svg { flex: none; color: var(--accent); }
+
+.casebook-form,
+.casebook-form label,
+.casebook-pin-inputs > div,
+.casebook-invite-result label,
+.casebook-reviewer-form label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.casebook-form { gap: 13px; }
+.casebook-form label,
+.casebook-invite-result label,
+.casebook-reviewer-form label { color: var(--text-2); font-size: 0.89rem; }
+.casebook-form > button { justify-self: start; }
+.casebook-reviewer-form { align-items: end; }
+.casebook-reviewer-form label { flex: 1 1 160px; }
+
+.casebook-form input,
+.casebook-form textarea,
+.casebook-form select,
+.casebook-reviewer-form input,
+.casebook-invite-result input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.casebook-form textarea { resize: vertical; }
+
+.casebook-pin-inputs {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 11px 13px 13px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+}
+
+.casebook-pin-inputs > button { justify-self: start; }
+.casebook-pin-inputs > div { gap: 9px; }
+.casebook-pin-inputs legend { padding-inline: 5px; }
+
+.casebook-primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.casebook-muted { color: var(--text-3); font-size: 0.86rem; }
+.casebook-error, .casebook-danger { color: var(--danger); }
+.casebook-revision { color: var(--accent); font: 600 0.78rem/1.4 var(--mono); }
+
+.casebook-list,
+.casebook-revisions,
+.casebook-members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.casebook-list button {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.casebook-list button[aria-pressed="true"],
+.casebook-pin-buttons button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+.casebook-list span { color: var(--text-3); font-size: 0.8rem; }
+
+.casebook-join,
+.casebook-evidence-detail,
+.casebook-conflict,
+.casebook-invite-result,
+.casebook-revisions li,
+.casebook-members li {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.casebook-join[open] summary,
+.casebook-revisions details[open] summary { margin-bottom: 8px; }
+
+.casebook-join summary,
+.casebook-revisions summary { cursor: pointer; }
+
+.casebook-join p,
+.casebook-revisions p,
+.casebook-invite-result p { margin-top: 6px; }
+
+.casebook-evidence-detail,
+.casebook-conflict { display: grid; gap: 8px; }
+.casebook-evidence-detail > button { justify-self: start; }
+.casebook-conflict { border-color: var(--warn); }
+.casebook-conflict h3 { color: var(--warn); }
+.casebook-evidence-detail dl,
+.casebook-conflict dl {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  gap: 5px 15px;
+  margin: 0;
+  font-size: 0.89rem;
+}
+
+.casebook-evidence-detail dt,
+.casebook-conflict dt { color: var(--text-3); }
+.casebook-evidence-detail dd,
+.casebook-conflict dd { margin: 0; }
+.casebook-revisions time { color: var(--text-3); font-size: 0.8rem; }
+.casebook-pin-buttons button { white-space: normal; overflow-wrap: anywhere; }
+
+.casebook-export {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-md);
+}
+
+.casebook-export > label { width: min(100%, 18rem); }
+.casebook-export-download,
+.casebook-export-digest { display: grid; min-width: 0; gap: 8px; }
+.casebook-export-download > button { justify-self: start; }
+.casebook-export-digest input { font-family: var(--mono); }
+
+@media (max-width: 720px) {
+  .casebook-layout { grid-template-columns: minmax(0, 1fr); }
+}

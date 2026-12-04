@@ -121,7 +121,7 @@ def _event_records(source_events, target_events):
             yield event_record
 
 
-def _flow_batches(results, masks, disagreement, source, destination, windows, event_keys):
+def _flow_batches(results, masks, disagreement, source, destination, windows, event_keys, exclusions):
     names = list(results.columns)
     has_events = any(event_keys.values())
     for start in range(0, len(results), _BATCH_SIZE):
@@ -133,6 +133,8 @@ def _flow_batches(results, masks, disagreement, source, destination, windows, ev
             row = dict(zip(names, values))
             row["flow_number"] = index + 1
             row["model_disagreement"] = disagreement.iat[index]
+            if exclusions is not None and exclusions[index]:
+                row["shared_feature_exclusion"] = exclusions[index]
             source_event = target_event = None
             if has_events:
                 minute = windows.iat[index]
@@ -150,9 +152,14 @@ def _flow_batches(results, masks, disagreement, source, destination, windows, ev
 
 def store_evidence(
     path, results, capture, detector, source_events, target_events, target_flags,
-    *, checkpoint=None, metadata=None,
+    *, checkpoint=None, metadata=None, shared_feature_exclusions=None,
 ):
     """Index every flow, retaining the original one-minute group memberships."""
+    exclusions = None
+    if shared_feature_exclusions is not None:
+        if not shared_feature_exclusions.index.equals(results.index):
+            raise ValueError("Shared feature exclusions must align with flow evidence.")
+        exclusions = shared_feature_exclusions.to_numpy()
     context = behavioral_flow_metadata(capture) if metadata is None else metadata
     source = context["source_ip"]
     destination = context["destination_ip"]
@@ -224,7 +231,7 @@ def store_evidence(
                 "INSERT INTO events VALUES (?, ?, ?)",
                 (event["event_id"], seconds, _encode(event)),
             )
-        for batch in _flow_batches(results, masks, disagreement, source, destination, windows, event_keys):
+        for batch in _flow_batches(results, masks, disagreement, source, destination, windows, event_keys, exclusions):
             if checkpoint is not None:
                 checkpoint("building_evidence")
             db.executemany("INSERT INTO flows VALUES (?, ?, ?, ?, ?, ?)", batch)
@@ -306,6 +313,18 @@ def query_flows(path, *, q, signal, event_id, limit, offset, incident_id=None, f
             "limit": limit,
             "offset": offset,
         }
+
+
+def read_flow_signals(path, flow_numbers):
+    """Read only indexed signal flags for the requested flows."""
+    if not flow_numbers:
+        return {}
+    placeholders = ",".join("?" for _ in flow_numbers)
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            f"SELECT flow_number, signals FROM flows WHERE flow_number IN ({placeholders})", flow_numbers,
+        )
+        return {number: [signal for signal, bit in _SIGNAL_BITS.items() if mask & bit] for number, mask in rows}
 
 
 def query_events(path, *, limit, offset):

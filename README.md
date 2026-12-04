@@ -11,6 +11,7 @@ A final year project that explores supervised and anomaly based detection on net
 - Accepts CIC-IDS2017 compatible CSV files through the dashboard/API.
 - Accepts PCAP, PCAPNG, and `.pcap10` captures after optional CICFlowMeter conversion.
 - Shows flow totals, predicted class counts, anomaly counts, and downloadable predictions.
+- Audits capture quality, recording provenance, and the rows available to replay and model comparison.
 - Searches completed captures and links behavioral events to their contributing flows.
 - Runs dashboard captures and samples in a background queue with cancelable jobs and session-scoped results.
 - Includes capture-level evaluation scripts to examine performance on held-out attack captures.
@@ -143,7 +144,7 @@ done
 docker compose up --build --wait
 ```
 
-Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `netra-data` volume. The API runs one worker. To keep private capture results on the same volume across a restart, enable durable mode. [Durable capture history](docs/operator-guide.md#durable-capture-history)
+Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `netra-data` volume. The API runs one worker. To keep private capture results on the same volume across a restart, enable durable mode. [Durable capture history](docs/operator-guide.md#durable-capture-history) · [Casebook and reviewer access](docs/operator-guide.md#review-an-investigation-in-casebook)
 
 | Endpoint | Use |
 | --- | --- |
@@ -205,6 +206,12 @@ For the interactive story and the keyboard, touch, and reduced-motion checks, se
 After a fresh analysis, choose **Replay capture** below the results or open **Replay**. Drag the timeline scrubber or step through the recorded UTC minutes. **Play** advances one recorded minute per second at **1×** and skips empty minutes. The flow, behavioral event, and incident panes use the same selected window. Select **Inspect** to open the original flow evidence.
 
 Replay uses the stored findings from analysis time. Each flow appears in the minute of its recorded timestamp. Flows with the same timestamp follow their original capture row order. Returning to the same minute gives the same findings, even after an incident review is recorded. Flows without a usable timestamp are counted separately and remain available in **Flow evidence**.
+
+Open **Network topology** in a replay minute or incident to follow a connection to its original flow rows. In **Replay**, pin two minutes to compare their connections with independent filters. [Topology and replay comparison](docs/operator-guide.md#trace-connections-and-compare-replay-windows)
+
+## Share a case evidence package
+
+With durable capture history enabled, a **Casebook** owner can export a saved case revision as a ZIP containing a readable report and versioned, redacted evidence. The reviewer can verify the package offline using a SHA-256 digest received through a separate trusted channel, then look up each reported finding by its reference in the evidence file. [Export and offline verification](docs/operator-guide.md#share-and-verify-a-case-evidence-package)
 
 ## Flow feeds and SIEM exports
 

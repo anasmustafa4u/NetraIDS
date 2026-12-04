@@ -45,7 +45,17 @@
   margin: 18px 0 12px;
 }
 
-.capture-comparison-unavailable { margin-top: 16px; }
+.capture-comparison-unavailable { margin: 16px 0 12px; }
+
+.capture-comparison-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+}
+
+.capture-comparison-coverage dt { color: var(--text-3); font-size: 0.8rem; }
+.capture-comparison-coverage dd { margin: 0; font: 650 1rem/1.4 var(--mono); }
 
 .capture-comparison-toggle {
   display: flex;

@@ -8,15 +8,17 @@ const UNCERTAIN_SUBMISSION_STATUS = new Set([408, 409]);
 const MISSING_SUBMISSION_CHECKS = 2;
 
 class JobRequestError extends Error {
-  constructor(message, status) {
+  constructor(message, status, detail) {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
 }
 
 function requestError(status, data) {
-  const detail = typeof data?.detail === "string" ? data.detail : data?.detail?.[0]?.msg;
-  return new JobRequestError(detail || `The analysis service returned HTTP ${status}.`, status);
+  const detail = data?.detail;
+  const message = typeof detail === "string" ? detail : detail?.message ?? detail?.[0]?.msg;
+  return new JobRequestError(message || `The analysis service returned HTTP ${status}.`, status, detail);
 }
 
 function loadSession(key) {
@@ -121,6 +123,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
   const storageKey = `netra-analysis-session:${apiUrl}`;
   const [initial] = useState(() => loadSession(storageKey));
   const sessionRef = useRef(initial);
+  const sessionCreation = useRef(null);
   const [token, setToken] = useState(initial?.token);
   const [maxUploadBytes, setMaxUploadBytes] = useState(initial?.maxUploadBytes ?? null);
   const [job, setJob] = useState(() => {
@@ -156,6 +159,37 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
   }, [storageKey]);
 
   const getAuthHeaders = useCallback(() => bearer(token), [token]);
+
+  const getOrCreateSession = useCallback(async () => {
+    if (sessionRef.current) return sessionRef.current;
+    if (!sessionCreation.current) {
+      sessionCreation.current = request(apiUrl, "/jobs/session", { method: "POST" }, readResponse).then((data) => {
+        if (!data?.token || typeof data.token !== "string") {
+          throw new Error("The analysis service did not return a session token.");
+        }
+        if (sessionRef.current) return sessionRef.current;
+        const session = { token: data.token, maxUploadBytes: data.max_upload_bytes ?? null };
+        setSession(session);
+        return session;
+      }).finally(() => {
+        sessionCreation.current = null;
+      });
+    }
+    return sessionCreation.current;
+  }, [apiUrl, readResponse, setSession]);
+
+  const casebookRequest = useCallback(async (path, options = {}, parseResponse = readResponse) => {
+    const session = await getOrCreateSession();
+    options.signal?.throwIfAborted();
+    const data = await request(apiUrl, path, {
+      ...options,
+      headers: { ...options.headers, ...bearer(session.token) },
+    }, parseResponse);
+    if (sessionRef.current?.token !== session.token) {
+      throw new JobRequestError("This private analysis session is unavailable.", 401);
+    }
+    return data;
+  }, [apiUrl, getOrCreateSession, readResponse]);
 
   const historyRequest = useCallback(async (path, options = {}) => {
     if (!token || sessionRef.current?.token !== token) {
@@ -337,15 +371,6 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     setConnectionLost(false);
     setUpload(file ? { loaded: 0, total: file.size } : null);
 
-    async function createSession() {
-      const data = await request(apiUrl, "/jobs/session", { method: "POST", signal: controller.signal }, readResponse);
-      controller.signal.throwIfAborted();
-      if (!data?.token || typeof data.token !== "string") throw new Error("The analysis service did not return a session token.");
-      const session = { token: data.token, maxUploadBytes: data.max_upload_bytes ?? null };
-      setSession(session);
-      return session;
-    }
-
     function send(session) {
       if (file && session.maxUploadBytes != null && file.size > session.maxUploadBytes) {
         const maxMiB = (session.maxUploadBytes / (1024 * 1024)).toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -370,7 +395,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
     }
 
     try {
-      let session = sessionRef.current ?? await createSession();
+      let session = sessionRef.current ?? await getOrCreateSession();
       if (operation.cancelRequested || controller.signal.aborted) return;
       let snapshot;
       try {
@@ -380,7 +405,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
         operation.submitted = false;
         operation.sent = false;
         setSession(null);
-        session = await createSession();
+        session = await getOrCreateSession();
         if (operation.cancelRequested || controller.signal.aborted) return;
         snapshot = await send(session);
       }
@@ -497,6 +522,6 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
   };
   return {
     job, pendingCapture, busy, progress, error, maxUploadBytes, submit, submitSample, submitFeed, cancel, getAuthHeaders,
-    hasSession: Boolean(token), historyRequest, followJob, updateResultRetention, forgetResult,
+    hasSession: Boolean(token), historyRequest, casebookRequest, followJob, updateResultRetention, forgetResult,
   };
 }

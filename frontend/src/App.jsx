@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   Flame,
+  FolderOpen,
   GitBranch,
   Layers,
   Moon,
@@ -27,6 +28,8 @@ import {
 import CaptureHistory from "./CaptureHistory.jsx";
 import CaptureModelComparison from "./CaptureModelComparison.jsx";
 import CaptureOverview, { CaptureHero, KpiCard } from "./CaptureOverview.jsx";
+import CaptureQuality from "./CaptureQuality.jsx";
+import Casebook from "./Casebook.jsx";
 import DetectionPolicy from "./DetectionPolicy.jsx";
 import EvaluationRun from "./EvaluationRun.jsx";
 import FlowEvidence from "./FlowEvidence.jsx";
@@ -55,6 +58,7 @@ const VIEWS = [
   { id: "replay", name: "Replay", icon: Clock3, description: "Scrub recorded minutes to inspect the flows, events, and incidents in each window." },
   { id: "incidents", name: "Incidents", icon: ClipboardList, description: "Review related flows, inspect the evidence, and record analyst feedback." },
   { id: "forensics", name: "Flow evidence", icon: Search, description: "Search a capture, trace events to their flows, and compare detector signals." },
+  { id: "casebook", name: "Casebook", icon: FolderOpen, description: "Save evidence and review investigation decisions with collaborators." },
   { id: "evaluation", name: "Evaluation", icon: BarChart2, description: "Compare model predictions, inspect detection thresholds, and explore benchmark results." },
   { id: "lifecycle", name: "Model lifecycle", icon: GitBranch, description: "Measure feature drift, compare shadow decisions, and review model changes." },
   { id: "integrations", name: "Integrations", icon: Plug, description: "Import authorized flow snapshots and export redacted findings." },
@@ -137,7 +141,7 @@ export default function App() {
   const {
     job, pendingCapture, busy, progress, error: jobError, maxUploadBytes,
     submit, submitSample, submitFeed, cancel, getAuthHeaders,
-    hasSession, historyRequest, followJob, updateResultRetention, forgetResult,
+    hasSession, historyRequest, casebookRequest, followJob, updateResultRetention, forgetResult,
   } = useAnalysisJobs({ apiUrl: API_URL, readResponse, onComplete });
   const trace = investigation?.analysisId === results?.analysis_id && results?.job_id ? investigation : null;
   const traceVisit = trace ? `${trace.analysisId}:${trace.visit}` : undefined;
@@ -625,6 +629,7 @@ export default function App() {
                   onReviewIncidents={() => navigate("incidents")}
                   onReplay={() => navigate("replay")}
                 />
+                <CaptureQuality key={results.analysis_id} results={results} />
                 <CaptureModelComparison results={results} />
               </>
             )}
@@ -991,6 +996,11 @@ export default function App() {
               </table>
             </div>
           </div>
+        )}
+
+        {activeTab === "casebook" && (
+          <Casebook currentCapture={results} trace={trace} replayPosition={linkedReplay}
+            request={casebookRequest} onChooseCapture={() => navigate("console")} />
         )}
 
         {activeTab === "lifecycle" && (

@@ -94,7 +94,7 @@ Use a labeled compatible CSV to investigate measured accuracy and a PCAP to inve
 
 ## Phases 24 to 36 roadmap
 
-Phases 24–25 are complete. Phases 26–36 are planned. Use the Phase 23 snapshot as the comparison baseline. By Phase 36, an analyst should be able to open an authorized capture, follow a finding to the records that support it, pause and resume a case, and share a redacted report that another reviewer can verify. The research track asks which models transfer to a different recording environment at a fixed cost in false alerts. [Phase 23 release and receipts](../release/phase23/README.md) · [Research evidence ledger](../research/README.md#evidence-ledger)
+Phases 24–28 are complete. Phases 29–36 are planned. Use the Phase 23 snapshot as the comparison baseline. By Phase 36, an analyst should be able to open an authorized capture, follow a finding to the records that support it, pause and resume a case, and share a redacted report that another reviewer can verify. The research track asks which models transfer to a different recording environment at a fixed cost in false alerts. [Phase 23 release and receipts](../release/phase23/README.md) · [Research evidence ledger](../research/README.md#evidence-ledger)
 
 Phases 24–28 build the investigation workflow. Phases 29–32 qualify the data and test a locked detection method. Phases 33–36 turn the evidence into analyst controls, a controlled release process, and a reproducible evaluation. Start reviewing dataset access, reuse terms, and recording provenance during Phase 24 because data availability is a dependency for Phase 32. The product and release checks can proceed using authorized fixtures if the independent study remains inconclusive.
 
@@ -120,27 +120,45 @@ Phases 24–28 build the investigation workflow. Phases 29–32 qualify the data
 
 ### Phase 26 — Casebook and collaborative review
 
+**Complete.** Casebook saves investigations against durable captures. Each revision records the explanation, decision, evidence references, actor, time, and reason. Owners choose which flow records, incident summaries, and replay minutes reviewers can open and manage reviewer access through one-time invitations. A stale save shows the latest revision and preserves the draft for review. [Casebook operator guide](operator-guide.md#review-an-investigation-in-casebook)
+
 **Build.** Turn a set of findings into a saved case with selected flows, timeline windows, a working explanation, and review decisions. Store a revision history that links each material decision to its supporting records. Add reviewer permissions and clear handling of simultaneous edits. Keep time, actor, and reason for changes to a decision.
 
 **Acceptance.** After reopening a case, a reviewer can recover the pinned findings and evidence selection. Two edits against the same revision produce a visible conflict with the current revision available for review. An authorized second reviewer can follow the same evidence links, while a user without access is denied.
 
+**Evidence.** API tests verify that pinned flows, incidents, and replay minutes match the source records after restart. They also cover simultaneous edits, access denial, invitation expiry and revocation, and unavailable evidence after source expiry or deletion. Two isolated Chrome profiles reviewed the local `test_pcaps/benign_only.pcap` fixture, opened the same flow and replay pins, resolved a revision conflict, and reopened the case after a backend restart. Revoking the reviewer removed the case from their workspace. [Casebook API tests](../tests/test_casebook_api.py)
+
 ### Phase 27 — Evidence-backed topology and replay comparison
+
+**Complete.** The topology graph and table show the same directed address pairs and flow counts for the selected incident or replay minute. Selecting a connection opens its contributing rows. The current scope shows missing-endpoint and timestamp coverage. Two pinned replay minutes retain independent labels and signal filters, and the comparison shows how each connection's count changed. [Topology and replay comparison guide](operator-guide.md#trace-connections-and-compare-replay-windows)
 
 **Build.** Draw a graph of observed endpoints and their recorded connections using the selected incident or replay window. Make an edge open its exact contributing flows. Let an analyst pin two windows and compare which connections and counts changed. Show measurement gaps and provide an equivalent table for keyboard and screen-reader users. Animate the window change and carry the selection between the graph and table.
 
 **Acceptance.** On a known capture, the graph and table count the same scoped flows. Every displayed edge resolves to recorded flow identifiers. Seeding missing endpoint or time data produces a visible coverage gap. Seeking back restores the same graph and evidence. Both input windows retain their own label and filters.
 
+**Evidence.** Chrome used a 51-flow fixture to check graph and table parity, missing measurements, comparison filters, incident scope, and restoration of the second evidence page for a 21-flow connection after seeking away. Keyboard drill-down passed at 390 px with reduced motion. The local `test_pcaps/benign_only.pcap` fixture produced 650 flows across three minutes. The first minute contained 216 mapped flows across 70 directed pairs. All eight connections on its first page resolved to the original flow records. [Topology API tests](../tests/test_topology_api.py)
+
 ### Phase 28 — Portable and verifiable evidence packages
+
+**Complete.** Case owners can export a saved revision as a `shareable-v1` ZIP with a readable report, canonical evidence JSON, and a SHA-256 manifest. Report references resolve to the pinned findings in the evidence JSON. An offline reviewer can verify the archive with the manifest digest received through a separate trusted channel. [Export and verification guide](operator-guide.md#share-and-verify-a-case-evidence-package) · [Verifier](../src/evidence_package.py)
 
 **Build.** Export a case revision as a readable report and a versioned machine-readable evidence package. Include the grouping reason, approved summary fields, capture and model fingerprints, policy version, and the redaction profile. Redact endpoints and analyst notes in the standard shareable profile. Provide an offline verifier that checks the package against an expected digest obtained from a trusted source.
 
 **Acceptance.** Two exports of the same revision and redaction profile produce matching canonical evidence fingerprints. An offline reviewer can verify the package and locate the findings summarized in the report. Tests reject a changed payload or manifest against the trusted digest and check that raw records, credentials, and redacted values stay out of the shareable package.
 
+**Evidence.** The package suite passed three tests and 21 subtests covering repeat exports, redaction, owner authorization, source retention, and rejection of changed evidence, reports, and manifests. Chrome downloaded the current and historical revisions in the production same-origin build and through Vite with a separate API origin. Both deployments produced ZIPs that verified offline against the displayed digests. On the eight-flow synthetic CSV, each reported flow, incident, and replay window resolved to its packaged summary. The capture and production dashboard JavaScript SHA-256 prefixes were `38eb1285c875` and `ef00f1794256`. [Package tests](../tests/test_evidence_package.py) · [Fixture generator](../scripts/deployment_smoke.py)
+
 ### Phase 29 — Capture quality and provenance
+
+**Complete.** Completed captures include a quality report with the original file checksum, available recording identities, parser and feature versions, and owner-scoped duplicate matches. The report distinguishes observed zeros from missing and invalid measurements. Shared-feature exclusions reconcile to the uploaded flow count and appear on the corresponding flow records. Replay and model comparison display their operating populations. [Capture quality operator guide](operator-guide.md#inspect-capture-quality-and-provenance)
 
 **Build.** Add a capture quality view that explains input eligibility, label coverage, time and endpoint gaps, and units. Track original recording identifiers, parser and feature versions, checksums, and reasons for excluded rows. Reuse the existing training feature contract in qualification checks where its scope applies. Make the distinction between zero observations and missing data visible.
 
 **Acceptance.** Fixtures with a unit mismatch, incomplete timestamps, duplicate recordings, invalid fields, and usable zero values produce the expected reasons and reconciled row counts. Replay and model comparison show the coverage available for their own operations. An unlabeled file shows prediction counts with accuracy marked unavailable. [Shared feature contract](shared-flow-contract.md)
+
+**Evidence.** The five-row unlabeled API fixture produced five legacy predictions, three replayable rows, and two shared-feature eligible rows. Its individual evidence records accounted for one duration unit mismatch and two invalid or missing measurements. Tests verified measured zero, recording IDs with leading zeros, and byte-identical matches after restart, with separate-session and deletion checks. The benign PCAP with SHA-256 prefix `8683eb7e1b4f` produced 650 timed and shared-feature eligible flows with accuracy unavailable. Run `python3 -m pytest -q tests/test_capture_quality.py tests/test_capture_quality_api.py` to reproduce the fixture checks. [Qualification tests](../tests/test_capture_quality.py) · [Managed job tests](../tests/test_capture_quality_api.py)
+
+Chrome 159 on arm64 macOS checked quality, checksums, measurement counts, and the legacy comparison at 390 × 844 with reduced motion. The CSV and served JavaScript SHA-256 prefixes were `06f3d59cba08` and `4f320ce17551`. An in-process durable API check completed the 100,000-flow synthetic fixture with prefix `243ed49170ff` in 7.309 seconds using the Phase 25 fixture generator and synthetic models. [Load fixture generator](../scripts/phase25_durable_smoke.py)
 
 ### Phase 30 — Independent dataset admission
 
