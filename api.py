@@ -513,6 +513,10 @@ def _run_detection_pipeline(
     if checkpoint is not None:
         checkpoint("qualifying_capture")
     eligible, exclusions, units = qualify_capture_features(model_features, converted_pcap=suffix in PCAP_SUFFIXES)
+    if "flow_duration_us" in results_df:
+        # Keep the legacy model decision, but avoid publishing a duration in
+        # microseconds if the source unit is incompatible or ambiguous.
+        results_df.loc[exclusions.str.startswith("duration_unit_"), "flow_duration_us"] = np.nan
     serving_features = eligible, exclusions
     model_serving = _capture_serving(serving_snapshot, serving_features, results_df, legacy_model_flags, checkpoint=checkpoint)
 

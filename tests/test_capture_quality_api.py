@@ -38,6 +38,7 @@ class QualityFixtureDetector:
         duration = pd.to_numeric(frame["Flow Duration"], errors="coerce")
         return pd.DataFrame({
             "flow_identifier": frame["Flow ID"],
+            "flow_duration_us": duration,
             "predicted_class": duration.gt(1000).map({True: "DDoS", False: "BENIGN"}),
             "imputed_feature_count": duration.isna().astype(int),
         })
@@ -136,6 +137,8 @@ class CaptureQualityApiTests(unittest.IsolatedAsyncioTestCase):
         flows = await self.read(f"{result['evidence_base']}/flows", owner)
         reasons = {row["flow_number"]: row.get("shared_feature_exclusion") for row in flows["rows"]}
         self.assertEqual(reasons, {1: None, 2: None, 3: "duration_unit_mismatch", 4: "invalid_features", 5: "invalid_features"})
+        self.assertEqual(flows["rows"][0]["flow_duration_us"], 0)
+        self.assertIsNone(flows["rows"][2]["flow_duration_us"])
 
         legacy = result["capture_model_comparison"]
         self.assertEqual(legacy["coverage"], {"total_rows": 5, "scored_rows": 5, "labeled_rows": 0, "evaluated_rows": 0})
