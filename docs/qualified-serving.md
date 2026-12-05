@@ -29,9 +29,24 @@ The shadow contract requires original TCP or UDP protocol metadata, whole-micros
 
 ## Qualification and audit
 
-Only the installed bundle that matches a reviewed calibration nominee and independent confirmation can become the qualified primary. The candidate's observed recall and false-alert rates and their capture-group interval endpoints must clear the Phase 18 bounds. Promotion updates a revision atomically and permits rollback to the previous verified model or the existing detector. Prior analyses retain their original decisions and fingerprints. Qualified primary alerts would appear in flow evidence, incidents, replay, and the redacted SIEM export alongside behavioral context. [Frozen protocol](../benchmarks/evaluation-protocol-v1.json) · [Frozen phase 19 report](../benchmarks/phase19-evaluation-v1.reference.json)
+Only the installed bundle that matches a reviewed calibration nominee and independent confirmation can enter rollout or become the qualified primary. The candidate's observed recall and false-alert rates and their capture-group interval endpoints must clear the Phase 18 bounds. Serving changes are revisioned atomically. Qualified primary alerts appear in flow evidence, incidents, replay, and the redacted SIEM export alongside behavioral context. [Frozen protocol](../benchmarks/evaluation-protocol-v1.json) · [Frozen phase 19 report](../benchmarks/phase19-evaluation-v1.reference.json)
 
 A reviewed evidence release can provide `external.confirmation` with the scoring artifact, strict cutoff and contract bindings, the admitted source and score fingerprints, and the confusion counts for each original recording. The runtime verifies the total scored population and recomputes the registered recording-group intervals before allowing promotion. [Evidence gate](../src/serving_qualification.py)
+
+The Phase 32 study applies the same registered interval criteria to a locked evidence-aware policy. Its current receipt is inconclusive because admission and nomination are pending. [Locked independent evaluation](phase32-evaluation.md)
+
+## Stage and roll back a qualified release
+
+Enable durable capture history with `NETRA_DURABLE_JOBS=1` and use the operator token in **Model lifecycle**. Keep the baseline model and bundle installed so they remain available for rollback.
+
+1. Select the qualified bundle for shadow scoring. Analyze a capture, then open **Evaluation** to inspect disagreement rows and **Model lifecycle** to review paired impact. The incident comparison uses the same flows and behavioral context for both policies. Compare incident counts and contributing flow counts as review-workload estimates.
+2. In **Casebook**, create a case for the capture, record the review, pin relevant evidence, and set the decision to **Confirmed**. The case owner selects the current case revision under **Qualified model serving**, supplies an operator name and reason, and starts **10% rollout**.
+3. Analyze and review a capture under each new serving revision before advancing to **50%** and then **full exposure**. At each step the server checks independent qualification and binds the change to the saved case revision, capture and policy fingerprints, candidate identity, and paired impact.
+4. Select **Roll back primary model** to stop a staged release or restore the previous verified primary after promotion. The next analysis uses the restored detector. Earlier captures and case revisions retain their original decision records and fingerprints. Legacy primary changes are held during staged and qualified serving so the existing detector stays available for recovery.
+
+The server assigns each capture to a bucket by taking the SHA-256 of its original bytes modulo 100. A bucket below the exposure percentage uses the qualified candidate throughout that analysis. Other captures use the baseline while the candidate scores in shadow. A candidate scoring failure during staging keeps the baseline in charge and records the fallback. Exposure specifies the eligible bucket range. The realized proportion of captures or flows depends on the uploads. The setting is evaluated once at analysis start.
+
+The protected change endpoints are `POST /models/serving/stage`, `/models/serving/advance`, `/models/serving/promote`, and `/models/serving/rollback`. Each takes the operator token, actor, reason, and expected serving revision. The first three also take the private capture session and the case ID and revision. The operator history records independent qualification alongside operational counts. The public status excludes the case references.
 
 The managed-job and package regression checks cover strict cutoff ties, nullable exclusions, failed artifact verification, denial with the current research evidence, synthetic promotion and rollback, and immutable historical results. [Managed-job tests](../tests/test_serving_api.py) · [Package tests](../tests/test_serving_bundle.py)
 

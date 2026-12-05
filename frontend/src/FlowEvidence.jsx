@@ -246,7 +246,7 @@ function EventTimeline({ apiBase, getAuthHeaders, results, fullCapture, selected
 
 export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, ready = true,
   trackedFlowNumber, focusTrackedFlow = false,
-  showPrimary = rows.some((row) => typeof row.is_primary_model_alert === "boolean") }) {
+  showPrimary = rows.some((row) => typeof row.is_primary_model_alert === "boolean"), comparisonPair, observationOnly }) {
   const trackedButton = useRef(null);
   const focusedFlow = useRef(null);
   const linkedRowReady = focusTrackedFlow && ready && rows.some((row) => row.flow_number === trackedFlowNumber);
@@ -258,16 +258,26 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
     button.focus({ preventScroll: true });
   }, [linkedRowReady, trackedFlowNumber]);
   return (
-    <div className="data-table-wrap" role="region" aria-label={fullCapture ? "Flow matches" : "Flow preview"} tabIndex={0}>
+    <div className="data-table-wrap" role="region"
+      aria-label={comparisonPair ? "Flows in the selected decision category" : fullCapture ? "Flow matches" : "Flow preview"} tabIndex={0}>
       <table className="forensics-table evidence-flow-table">
         <thead>
           <tr>
             <th scope="col">Flow</th>
             <th scope="col">Source and destination</th>
-            {showPrimary && <th scope="col">Primary detector</th>}
-            <th scope="col">Random Forest</th>
-            <th scope="col">Binary score</th>
-            <th scope="col">Other signals</th>
+            {observationOnly ? <>
+              <th scope="col">Sensor</th>
+              <th scope="col">Available at (UTC)</th>
+            </> : comparisonPair ? <>
+              <th scope="col">{comparisonPair.active}</th>
+              <th scope="col">{comparisonPair.challenger}</th>
+              <th scope="col">Ground truth</th>
+            </> : <>
+              {showPrimary && <th scope="col">Primary detector</th>}
+              <th scope="col">Random Forest</th>
+              <th scope="col">Binary score</th>
+              <th scope="col">Other signals</th>
+            </>}
             <th scope="col">Evidence</th>
           </tr>
         </thead>
@@ -290,21 +300,29 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
                   <code>{endpoint(row.source_ip, row.source_port)}</code>
                   <span className="evidence-table-meta">To {endpoint(row.destination_ip, row.destination_port)}</span>
                 </td>
-                {showPrimary && <td><span className={`status-badge ${primary === true ? "warn" : primary === false ? "ok" : ""}`}>
-                  {primary === true ? "Alert" : primary === false ? "No alert" : "Unscored"}
-                </span></td>}
-                <td>
-                  {row.predicted_class || row.predicted_label
-                    ? <span className={`status-badge ${matchesSignal(row, "known") ? "danger" : "ok"}`}>{row.predicted_class ?? row.predicted_label}</span>
-                    : "Unavailable"}
-                  {row.model_disagreement != null && (
-                    <span className={row.model_disagreement ? "evidence-disagreement" : "evidence-table-meta"}>
-                      {row.model_disagreement ? "Classifiers disagree" : "Classifiers agree"}
-                    </span>
-                  )}
-                </td>
-                <td>{score == null ? "Unavailable" : `${(score * 100).toFixed(1)}%${matchesSignal(row, "binary") ? " · Flagged" : ""}`}</td>
-                <td>{[...(row.is_anomaly ? ["Anomaly"] : []), ...behaviors].join(", ") || "No flag"}</td>
+                {observationOnly ? <>
+                  <td>{row.source_id}</td>
+                  <td><time dateTime={row.availability_time}>{row.availability_time}</time>
+                    {row.late && <span className="evidence-table-meta">Late observation</span>}</td>
+                </> : comparisonPair ? <>
+                  <td><AlertDecision alert={row.active_alert} /></td>
+                  <td><AlertDecision alert={row.challenger_alert} /></td>
+                  <td>{row.actual_class_for_evaluation ?? "Unlabeled"}</td>
+                </> : <>
+                  {showPrimary && <td><AlertDecision alert={primary} /></td>}
+                  <td>
+                    {row.predicted_class || row.predicted_label
+                      ? <span className={`status-badge ${matchesSignal(row, "known") ? "danger" : "ok"}`}>{row.predicted_class ?? row.predicted_label}</span>
+                      : "Unavailable"}
+                    {row.model_disagreement != null && (
+                      <span className={row.model_disagreement ? "evidence-disagreement" : "evidence-table-meta"}>
+                        {row.model_disagreement ? "Classifiers disagree" : "Classifiers agree"}
+                      </span>
+                    )}
+                  </td>
+                  <td>{score == null ? "Unavailable" : `${(score * 100).toFixed(1)}%${matchesSignal(row, "binary") ? " · Flagged" : ""}`}</td>
+                  <td>{[...(row.is_anomaly ? ["Anomaly"] : []), ...behaviors].join(", ") || "No flag"}</td>
+                </>}
                 <td>
                   <button type="button" className="inspect-flow-btn" data-cursor="inspect" ref={tracked ? trackedButton : undefined}
                     aria-label={`Inspect ${flowName}`} aria-haspopup="dialog" onClick={() => onInspect(row)}>Inspect</button>
@@ -312,11 +330,17 @@ export function FlowTable({ rows, start, fullCapture, onInspect, inspectedFlow, 
               </tr>
             );
           })}
-          {ready && rows.length === 0 && <tr><td colSpan={showPrimary ? 7 : 6}>No flows match these filters.</td></tr>}
+          {ready && rows.length === 0 && <tr><td colSpan={observationOnly ? 5 : !comparisonPair && showPrimary ? 7 : 6}>No flows match these filters.</td></tr>}
         </tbody>
       </table>
     </div>
   );
+}
+
+function AlertDecision({ alert }) {
+  return <span className={`status-badge ${alert === true ? "warn" : alert === false ? "ok" : ""}`}>
+    {alert === true ? "Alert" : alert === false ? "No alert" : "Unscored"}
+  </span>;
 }
 
 function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onExport, trackedFlowNumber, onTraceFlow }) {
@@ -326,7 +350,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
   const [signal, setSignal] = useState(() => signals.some(([value]) => value === initialSignal) ? initialSignal : "all");
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [{ page, cursor }, setPaging] = useState({ page: 0, cursor: null });
   const [selectedFlow, setSelectedFlow] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [linkedOnly, setLinkedOnly] = useState(trackedFlowNumber != null && initialSignal === "all");
@@ -338,7 +362,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
     limit: 1,
   } : {
     limit: PAGE_SIZE,
-    offset: start,
+    ...(page === 0 || cursor ? { paging: "cursor", ...(cursor && { cursor }) } : { offset: start }),
     signal,
     ...(query && { q: query }),
     ...(selectedEvent && { event_id: selectedEvent.event_id }),
@@ -352,13 +376,22 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
   const flowReady = !fullCapture || Boolean(request.data);
   const arrival = fullCapture ? (flowReady ? flowUrl : null) : JSON.stringify([signal, query, page]);
 
+  function resetPage() {
+    setPaging({ page: 0, cursor: null });
+  }
+
+  function changePage(next) {
+    const continuation = next > page ? request.data?.next_cursor : request.data?.previous_cursor;
+    setPaging({ page: next, cursor: next === 0 ? null : continuation });
+  }
+
   function filterToEvent(event) {
     setLinkedOnly(false);
     setSelectedEvent(event);
     setSignal("all");
     setQuery("");
     setQueryInput("");
-    setPage(0);
+    resetPage();
     tableTitle.current.focus();
   }
 
@@ -368,7 +401,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
     setSignal(comparison);
     setQuery("");
     setQueryInput("");
-    setPage(0);
+    resetPage();
     tableTitle.current.focus();
   }
 
@@ -387,7 +420,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
         <form className="table-filter-bar evidence-search" onSubmit={(event) => {
           event.preventDefault();
           setLinkedOnly(false);
-          setPage(0);
+          resetPage();
           setQuery(queryInput.trim());
         }}>
           <label>
@@ -400,7 +433,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
             <select className="forensics-filter-select" value={signal} onChange={(event) => {
               setLinkedOnly(false);
               setSignal(event.target.value);
-              setPage(0);
+              resetPage();
             }}>
               {signals.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -410,7 +443,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
             <button className="inspect-flow-btn" type="button" onClick={() => {
               setQueryInput("");
               setQuery("");
-              setPage(0);
+              resetPage();
             }}>Clear search</button>
           )}
         </form>
@@ -419,7 +452,7 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
             <span>Selected event · {eventName(selectedEvent)} at {observed(selectedEvent.window_start)}</span>
             <button className="inspect-flow-btn" type="button" onClick={() => {
               setSelectedEvent(null);
-              setPage(0);
+              resetPage();
             }}>Clear event</button>
           </div>
         )}
@@ -436,9 +469,10 @@ function CaptureEvidence({ results, initialSignal, apiBase, getAuthHeaders, onEx
         {fullCapture && <RequestState request={request} label="flow evidence" />}
         <div aria-busy={fullCapture && request.loading} data-evidence-ready={flowReady}>
           <FlowTable rows={rows} start={start} fullCapture={fullCapture} onInspect={setSelectedFlow} showPrimary={showPrimary}
+            observationOnly={Boolean(results.revision)}
             inspectedFlow={selectedFlow} ready={flowReady} trackedFlowNumber={trackedFlowNumber} focusTrackedFlow={linkedOnly} />
           <PageControls label={fullCapture ? "flows" : "preview"} noun={fullCapture ? "matching flows" : "matching preview flows"}
-            page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} keepControls />
+            page={page} pageSize={PAGE_SIZE} total={total} onChange={changePage} keepControls />
         </div>
       </section>
       {selectedFlow && <FlowInspector flow={selectedFlow} provenance={results.evidence_summary?.provenance} showPrimary={showPrimary}

@@ -52,6 +52,7 @@ import "./SignalMotion.css";
 
 const APP_NAME = "NetraIDS";
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+const EvaluationReview = lazy(() => import("./EvaluationReview.jsx"));
 const ThroughputChart = lazy(() => import("./ThroughputChart.jsx"));
 const VIEWS = [
   { id: "console", name: "Captures", icon: Shield },
@@ -629,8 +630,10 @@ export default function App() {
                   onReviewIncidents={() => navigate("incidents")}
                   onReplay={() => navigate("replay")}
                 />
-                <CaptureQuality key={results.analysis_id} results={results} />
-                <CaptureModelComparison results={results} />
+                {!results.revision && <>
+                  <CaptureQuality key={results.analysis_id} results={results} />
+                  <CaptureModelComparison results={results} />
+                </>}
               </>
             )}
 
@@ -681,6 +684,10 @@ export default function App() {
         {/* ── 2. MODEL EVALUATION & CONFUSION MATRIX TAB ── */}
         {activeTab === "evaluation" && (
           <div className="panel-enter">
+            <Suspense fallback={<p className="evidence-message" role="status">Loading decision review…</p>}>
+              <EvaluationReview results={results} apiBase={API_URL} getAuthHeaders={getAuthHeaders}
+                onChooseCapture={() => navigate("console")} />
+            </Suspense>
             <ModelComparisonWorkspace apiBase={API_URL} results={results} onChooseCapture={() => navigate("console")} />
             <details className="comparison-history">
               <summary>Earlier evaluation and detector policy</summary>
@@ -1004,7 +1011,8 @@ export default function App() {
         )}
 
         {activeTab === "lifecycle" && (
-          <ModelLifecycleWorkspace apiBase={API_URL} results={results} readResponse={readResponse} />
+          <ModelLifecycleWorkspace apiBase={API_URL} results={results} readResponse={readResponse}
+            getAuthHeaders={getAuthHeaders} onOpenCasebook={() => navigate("casebook")} />
         )}
 
         {activeTab === "integrations" && (

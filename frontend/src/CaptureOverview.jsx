@@ -146,6 +146,40 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
     return () => observer.disconnect();
   }, []);
 
+  if (results.revision) {
+    const revision = results.revision;
+    return (
+      <section id="capture-findings" aria-labelledby="capture-findings-title" tabIndex={-1}
+        className="capture-findings" ref={findingsRef} data-visible={visible}>
+        <div className="threat-verdict-card">
+          <div>
+            <h2 className="verdict-heading" id="capture-findings-title">Recorded observations</h2>
+            <p className="verdict-summary-text">
+              <strong>{results.filename}</strong> · {total.toLocaleString()} flows · {revision.late_flows.toLocaleString()} late
+            </p>
+            <p className="verdict-summary-text">
+              Available through <time dateTime={revision.as_of}>{revision.as_of.replace("T", " ").replace("Z", " UTC")}</time>.
+              {" "}Detector scores are unavailable for this revision.
+            </p>
+          </div>
+          <div className="capture-review-actions">
+            <button type="button" className="export-csv-btn open-evidence-btn" onClick={() => onInspect("all")}>
+              <Eye size={16} aria-hidden="true" /> Open flow evidence
+            </button>
+            {results.evidence_summary?.replay?.total_windows > 0 && onReplay && (
+              <button type="button" className="export-csv-btn open-evidence-btn" onClick={onReplay}>
+                <Clock3 size={16} aria-hidden="true" /> Replay capture
+              </button>
+            )}
+            <button type="button" className="export-csv-btn" onClick={onExport}>
+              <Download size={16} aria-hidden="true" /> Export CSV
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       id="capture-findings"

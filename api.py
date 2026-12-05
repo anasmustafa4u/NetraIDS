@@ -3,13 +3,15 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 from importlib.util import find_spec
 from pathlib import Path, PureWindowsPath
+from threading import Event, RLock
 from time import monotonic
 from uuid import UUID
 from typing import Annotated, Any, Dict, Literal, Optional
@@ -35,6 +37,9 @@ from sklearn.metrics import (
 )
 
 from src.evidence_package import DIGEST_HEADER, EvidencePackageError, build_evidence_package
+from src.evidence_queries import EvidenceFilters, EvidenceQueryError, read_flow_page, snapshot_reference, time_bound
+from src.evidence_read import EvidenceCache, EvidenceReadCancelled, check_read
+from src.evidence_revision_schema import MAX_SEGMENTS, RevisionInput
 from src.evidence_store import FLOW_SIGNALS, query_events, query_flows, read_flow_signals, store_evidence
 from src.analysis_job_store import CASEBOOK_FILENAME
 from src.analysis_jobs import AnalysisJobManager, JobError
@@ -42,8 +47,9 @@ from src.casebook import Casebook, CasebookError
 from src.capture_model_comparison import CaptureComparisonInputError, load_capture_comparison
 from src.capture_quality import build_capture_quality, qualify_capture_features, read_capture_csv
 from src.detection_policy import describe_detection_policy
-from src.detection_policy_metrics import evaluate_detection_policy
+from src.detection_policy_metrics import detection_decisions, evaluate_detection_policy
 from src.evaluation_metrics import build_evaluation_summary
+from src.evaluation_review import EvaluationReviewError, cutoff_preview, read_review
 from src.flow_feed import FlowFeedError, copy_flow_snapshot, get_flow_snapshot, list_flow_snapshots
 from src.flow_contract import PACKET_COUNT_FEATURES, normalize_flow_labels, normalize_packet_counts
 from src.hybrid_detector import MODEL_DIR, FlowFeatureInputError, HybridNIDS
@@ -65,7 +71,8 @@ from src.replay_store import (
 )
 from src.serving_bundle import ServingCatalog, score_capture
 from src.serving_registry import ServingRegistry
-from src.siem_export import SiemExportError, build_siem_export, publish_siem_export
+from src.siem_delivery import SiemDelivery
+from src.siem_export import LEGACY_PROFILE, OCSF_PROFILE, SiemExportError, build_siem_export, publish_siem_export
 from src.topology_store import TopologyError, compare_topology_windows, read_topology, read_topology_flows
 from src.traffic_features import (
     PORT_DIVERSITY_THRESHOLD,
@@ -112,9 +119,18 @@ MODEL_LIFECYCLE_PATH = Path(os.getenv("NETRA_MODEL_LIFECYCLE_STATE") or MODEL_DI
 SERVING_BUNDLE_DIR = _configured_directory("NETRA_SERVING_BUNDLE_DIR")
 SERVING_STATE_PATH = _configured_directory("NETRA_SERVING_STATE") or MODEL_LIFECYCLE_PATH.with_name("serving-v1.json")
 RESEARCH_CANDIDATES_DIR = _configured_directory("NETRA_RESEARCH_CANDIDATES_DIR") or PROJECT_ROOT / "data/processed/netraids-candidates-v1"
+DEVELOPMENT_CAPTURE_SHA256 = frozenset(
+    digest for digest in (item.strip() for item in os.getenv("NETRA_DEVELOPMENT_CAPTURE_SHA256", "").lower().split(","))
+    if re.fullmatch(r"[0-9a-f]{64}", digest)
+)
 
 RESULTS_DIR = _configured_directory("NETRA_RESULTS_DIR") or Path(tempfile.gettempdir()) / "sentinelai_nids_results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+SIEM_COLLECTOR_URL = os.getenv("NETRA_SIEM_COLLECTOR_URL")
+siem_delivery = (
+    SiemDelivery(RESULTS_DIR / "siem-delivery.sqlite3", SIEM_COLLECTOR_URL, os.getenv("NETRA_SIEM_COLLECTOR_TOKEN"))
+    if SIEM_COLLECTOR_URL and SIEM_OUTBOX_DIR else None
+)
 DURABLE_JOBS = os.getenv("NETRA_DURABLE_JOBS") == "1"
 logger = logging.getLogger(__name__)
 
@@ -140,7 +156,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[REQUEST_ID_HEADER, DIGEST_HEADER],
+    expose_headers=[REQUEST_ID_HEADER, DIGEST_HEADER, "X-Netra-Export-Profile", "X-Netra-Untimed-Findings"],
 )
 request_observability = RequestObservability()
 app.middleware("http")(request_observability.observe)
@@ -170,6 +186,7 @@ except Exception as exc:
     print(f"Model loading failed: {detector_error}")
 
 serving_registry = None
+serving_change_lock = RLock()
 serving_error = None
 serving_catalog = None
 try:
@@ -283,7 +300,10 @@ def readiness():
 def metrics():
     active, _, _ = _detector_snapshot()
     return Response(
-        request_observability.prometheus(job_manager.observability_snapshot(), detector_ready=active is not None),
+        request_observability.prometheus(
+            job_manager.observability_snapshot(), detector_ready=active is not None,
+            delivery_metrics=siem_delivery.metrics() if siem_delivery is not None else None,
+        ),
         media_type="text/plain; version=0.0.4",
         headers={"Cache-Control": "no-store"},
     )
@@ -331,6 +351,7 @@ def _capture_model_monitoring(features, actual_labels, active_labels, active, sh
         "drift": measure_capture_drift(features, drift_reference) if drift_reference is not None else None,
         "comparison": None,
     }
+    candidate_labels = None
     if shadow is not None:
         if checkpoint is not None:
             checkpoint("shadow_scoring")
@@ -340,10 +361,11 @@ def _capture_model_monitoring(features, actual_labels, active_labels, active, sh
         except Exception:
             logger.exception("Shadow Random Forest could not score this capture.")
             report["shadow_error"] = "The shadow candidate could not score this capture."
-    return report
+            candidate_labels = None
+    return report, candidate_labels
 
 
-def _capture_serving(snapshot, serving_features, results, legacy_flags, *, checkpoint):
+def _capture_serving(snapshot, serving_features, results, legacy_flags, capture_sha256, *, checkpoint):
     report = {
         "revision": snapshot.revision if snapshot is not None else None,
         "active": None, "shadow": None,
@@ -351,11 +373,18 @@ def _capture_serving(snapshot, serving_features, results, legacy_flags, *, check
         "shadow_comparison": None, "shadow_error": None,
     }
     if snapshot is None:
-        return report
+        return report, legacy_flags
     report["shadow"] = snapshot.shadow_reference
     report["shadow_error"] = snapshot.shadow_error
+    if snapshot.exposure_percent:
+        bucket = int(capture_sha256, 16) % 100
+        report["rollout"] = {
+            "exposure_percent": snapshot.exposure_percent, "bucket": bucket,
+            "arm": "fallback" if bucket < snapshot.exposure_percent else "baseline",
+            "baseline": snapshot.active.identity if snapshot.active is not None else None,
+        }
     if snapshot.active is None and snapshot.shadow is None:
-        return report
+        return report, legacy_flags
 
     if checkpoint is not None:
         checkpoint("predicting")
@@ -385,7 +414,72 @@ def _capture_serving(snapshot, serving_features, results, legacy_flags, *, check
                 **summary, "compared_rows": int(compared.sum()), "disagreement_rows": active_only + shadow_only,
                 "active_only_alerts": active_only, "shadow_only_alerts": shadow_only,
             }
-    return report
+            if report.get("rollout", {}).get("arm") == "fallback":
+                results["primary_model_score"] = scores
+                results["is_primary_model_alert"] = shadow_flags
+                report.update(active=snapshot.shadow.identity, primary=summary, primary_decision_source="qualified_candidate")
+                report["rollout"]["arm"] = "challenger"
+    return report, active_flags
+
+
+def _evaluation_review_inputs(
+    results, decisions, policy, serving, monitoring, *, labels, legacy_flags, shadow_labels, capture_sha256,
+    baseline_flags,
+):
+    recorded = {key: flags for key, flags in decisions.items() if flags is not None}
+    definitions = {
+        key: {
+            "label": policy["signals"][key]["label"],
+            "artifact_sha256": policy["signals"][key].get("artifact", {}).get("sha256"),
+            "cutoff": None,
+        }
+        for key in recorded
+    }
+    scores = {}
+    for key, values in (
+        ("binary_classifier", results.get("binary_classifier_score", results.get("generalized_attack_probability"))),
+        ("isolation_forest", results.get("anomaly_score")),
+    ):
+        if key in recorded and values is not None:
+            condition = policy["signals"][key]["conditions"][0]
+            definitions[key]["cutoff"] = {"operator": condition["operator"], "value": condition["value"]}
+            scores[key] = values
+
+    recorded["active_policy"] = results.get("is_primary_model_alert", legacy_flags)
+    definitions["active_policy"] = {"label": "Active model policy", "cutoff": None}
+    for key, label, identity, score_column in (
+        ("active_policy", "Active model policy", serving["active"], "primary_model_score"),
+        ("qualified_shadow", "Research shadow", serving["shadow"], "research_shadow_score"),
+    ):
+        if identity is not None and score_column in results:
+            definitions[key] = {
+                "label": f"{label} ({identity['candidate_id']})",
+                "artifact_sha256": identity.get("sha256"),
+                "cutoff": {"operator": identity["comparison"], "value": identity["cutoff"]},
+            }
+            scores[key] = results[score_column]
+    if "is_research_shadow_alert" in results:
+        recorded["qualified_shadow"] = results["is_research_shadow_alert"]
+    if serving.get("rollout", {}).get("arm") == "challenger":
+        recorded.pop("qualified_shadow")
+        definitions.pop("qualified_shadow")
+        scores.pop("qualified_shadow")
+        baseline = serving["rollout"]["baseline"]
+        recorded["rollout_baseline"] = baseline_flags
+        definitions["rollout_baseline"] = {
+            "label": "Rollout baseline", "artifact_sha256": baseline["sha256"] if baseline else None, "cutoff": None,
+        }
+    if shadow_labels is not None:
+        recorded["legacy_shadow"] = normalize_flow_labels(shadow_labels).ne("BENIGN")
+        definitions["legacy_shadow"] = {
+            "label": "Shadow Random Forest",
+            "artifact_sha256": (monitoring["shadow"] or {}).get("sha256"),
+            "cutoff": None,
+        }
+    return {
+        "decisions": recorded, "definitions": definitions, "labels": labels, "scores": scores,
+        "capture_sha256": capture_sha256, "policy_sha256": policy["sha256"],
+    }
 
 
 def _run_detection_pipeline(
@@ -398,8 +492,9 @@ def _run_detection_pipeline(
     output_dir: Path,
     checkpoint=None,
 ) -> Dict[str, Any]:
-    active, shadow, lifecycle_revision = _detector_snapshot()
-    serving_snapshot = serving_registry.snapshot() if serving_registry is not None else None
+    with serving_change_lock:
+        active, shadow, lifecycle_revision = _detector_snapshot()
+        serving_snapshot = serving_registry.snapshot() if serving_registry is not None else None
     error = _serving_health_error(serving_snapshot)
     if error is not None:
         raise HTTPException(503, error)
@@ -502,7 +597,7 @@ def _run_detection_pipeline(
 
     predicted_labels = normalize_flow_labels(results_df["predicted_class"])
     results_df["predicted_class"] = predicted_labels
-    model_monitoring = _capture_model_monitoring(
+    model_monitoring, shadow_labels = _capture_model_monitoring(
         model_features, actual_labels, predicted_labels, active, shadow, lifecycle_revision, checkpoint,
     )
     legacy_model_flags = predicted_labels.ne("BENIGN").fillna(False)
@@ -518,7 +613,9 @@ def _run_detection_pipeline(
         # microseconds if the source unit is incompatible or ambiguous.
         results_df.loc[exclusions.str.startswith("duration_unit_"), "flow_duration_us"] = np.nan
     serving_features = eligible, exclusions
-    model_serving = _capture_serving(serving_snapshot, serving_features, results_df, legacy_model_flags, checkpoint=checkpoint)
+    model_serving, baseline_flags = _capture_serving(
+        serving_snapshot, serving_features, results_df, legacy_model_flags, capture_sha256, checkpoint=checkpoint,
+    )
 
     capture_filename = PureWindowsPath(original_filename).name
     capture_format = suffix.removeprefix(".")
@@ -788,8 +885,15 @@ def _run_detection_pipeline(
         ),
     }
 
+    evaluation_metadata = flow_metadata.reset_index(drop=True)
+    decisions = detection_decisions(results_df, evaluation_metadata, detection_policy)
     detection_policy["evaluation"] = evaluate_detection_policy(
-        actual_labels, results_df, flow_metadata.reset_index(drop=True), detection_policy,
+        actual_labels, results_df, evaluation_metadata, detection_policy, decisions=decisions,
+    )
+    evaluation_review = _evaluation_review_inputs(
+        results_df, decisions, detection_policy, model_serving, model_monitoring,
+        labels=actual_labels, legacy_flags=legacy_model_flags, shadow_labels=shadow_labels, capture_sha256=capture_sha256,
+        baseline_flags=baseline_flags,
     )
     capture_quality = build_capture_quality(
         df,
@@ -823,6 +927,8 @@ def _run_detection_pipeline(
         analysis_manifest["serving"] = {
             key: model_serving[key] for key in ("revision", "active", "shadow", "primary_decision_source")
         }
+        if "rollout" in model_serving:
+            analysis_manifest["serving"]["rollout"] = model_serving["rollout"]
 
     results_path = output_dir / f"{analysis_id}.csv"
     evidence_path = output_dir / f"{analysis_id}.sqlite3"
@@ -834,6 +940,8 @@ def _run_detection_pipeline(
                 staged_evidence, results_df, df, active,
                 behavioral_alerts, target_flood_alerts, target_flood_flags,
                 checkpoint=checkpoint, metadata=flow_metadata, shared_feature_exclusions=exclusions,
+                evaluation_review=evaluation_review,
+                rollout_baseline_flags=baseline_flags,
             )
             if checkpoint is not None:
                 checkpoint("building_evidence")
@@ -993,6 +1101,25 @@ def _flow_page(path, *, q, signal, event_id, flow_number, limit, offset):
     )
 
 
+async def _read_evidence_request(request, reader):
+    disconnected = Event()
+
+    async def listen():
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+        disconnected.set()
+
+    watcher = asyncio.create_task(listen())
+    try:
+        return await run_in_threadpool(reader, disconnected.is_set)
+    except EvidenceReadCancelled as exc:
+        raise JobError(499, "The evidence request was canceled.") from exc
+    finally:
+        disconnected.set()
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
+
+
 def _incident_detail(path, incident_id, *, review_limit=1, review_offset=0):
     try:
         return read_incident(path, incident_id, review_limit=review_limit, review_offset=review_offset)
@@ -1023,16 +1150,19 @@ def _replay_pages(
     }
 
 
-def _replay_overview(path, *, buckets):
+_REPLAY_OVERVIEWS = EvidenceCache(capacity=128)
+
+
+def _replay_overview(path, *, buckets, cancelled=None):
     try:
-        return read_replay(path, buckets=buckets)
+        return read_replay(path, buckets=buckets, cancelled=cancelled)
     except ReplayUnavailable as exc:
         raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
 
 
-def _replay_window(path, window_index, pages):
+def _replay_window(path, window_index, pages, cancelled=None):
     try:
-        return read_replay_window(path, window_index, **pages)
+        return read_replay_window(path, window_index, cancelled=cancelled, **pages)
     except ReplayUnavailable as exc:
         raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
     except ReplayWindowNotFound as exc:
@@ -1118,6 +1248,8 @@ def _process_analysis_job(upload_path, filename, analysis_id, work_dir, checkpoi
 
 job_manager = AnalysisJobManager(
     RESULTS_DIR / "jobs", _process_analysis_job,
+    max_workers=2 if DURABLE_JOBS else 1,
+    max_pending=3 if DURABLE_JOBS else 4,
     max_upload_bytes=MAX_JOB_UPLOAD_BYTES,
     max_records=16,
     durable=DURABLE_JOBS,
@@ -1129,9 +1261,10 @@ casebook = Casebook(RESULTS_DIR / "jobs" / "durable-v1" / CASEBOOK_FILENAME) if 
 
 
 @app.exception_handler(TopologyError)
+@app.exception_handler(EvaluationReviewError)
 @app.exception_handler(CasebookError)
 @app.exception_handler(JobError)
-async def handle_job_error(_request: Request, exc: JobError | CasebookError | TopologyError):
+async def handle_job_error(_request: Request, exc: JobError | CasebookError | TopologyError | EvaluationReviewError):
     headers = {"Cache-Control": "no-store"}
     if exc.status_code == 401:
         headers["WWW-Authenticate"] = "Bearer"
@@ -1181,6 +1314,7 @@ def integration_status():
         "feed_configured": bool(INTEGRATION_TOKEN and FLOW_FEED_DIR),
         "siem_outbox_configured": bool(INTEGRATION_TOKEN and SIEM_OUTBOX_DIR),
         "operator_token_required": bool(INTEGRATION_TOKEN),
+        **({"siem_collector_configured": True} if INTEGRATION_TOKEN and siem_delivery else {}),
     }
 
 
@@ -1243,19 +1377,27 @@ def select_shadow_model(change: ShadowChange):
 
 @app.post("/models/lifecycle/promote", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
 def promote_shadow_model(change: LifecycleChange):
-    return _change_lifecycle(_lifecycle_registry().promote, change.reason, change.expected_revision)
+    return _change_legacy_primary("promote", change)
 
 
 @app.post("/models/lifecycle/rollback", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
 def rollback_active_model(change: LifecycleChange):
-    return _change_lifecycle(_lifecycle_registry().rollback, change.reason, change.expected_revision)
+    return _change_legacy_primary("rollback", change)
+
+
+def _change_legacy_primary(action, change):
+    with serving_change_lock:
+        snapshot = serving_registry.snapshot() if serving_registry is not None else None
+        if snapshot and (snapshot.exposure_percent or snapshot.active is not None or snapshot.active_error):
+            raise JobError(409, "Roll back qualified serving before changing the existing primary policy.")
+        return _change_lifecycle(getattr(_lifecycle_registry(), action), change.reason, change.expected_revision)
 
 
 @app.get("/models/serving/status", dependencies=[Depends(_private_job_headers)])
 def model_serving_status():
     state = serving_registry.describe() if serving_registry is not None else {
         "revision": None, "active": None, "shadow": None, "previous_active": None,
-        "candidates": [], "can_rollback": False,
+        "candidates": [], "can_rollback": False, "exposure_percent": 0,
         "qualification": {"eligible": False, "reason": "Frozen serving evidence is unavailable."},
         "error": serving_error,
     }
@@ -1284,6 +1426,11 @@ class ServingShadowChange(ServingChange):
     candidate_id: str | None = Field(..., max_length=64)
 
 
+class ServingRolloutChange(ServingChange):
+    case_id: UUID | None = None
+    case_revision: int | None = Field(default=None, strict=True, ge=1, le=(1 << 63) - 1)
+
+
 @app.post("/models/serving/shadow", dependencies=_SERVING_ACCESS)
 def select_serving_shadow(change: ServingShadowChange):
     try:
@@ -1293,9 +1440,50 @@ def select_serving_shadow(change: ServingShadowChange):
         raise JobError(exc.status_code, exc.detail) from exc
 
 
+def _serving_case_review(request, change):
+    if change.case_id is None and change.case_revision is None:
+        return None
+    if change.case_id is None or change.case_revision is None:
+        raise JobError(422, "Select both a comparison case and its revision.")
+    token = _job_token(request)
+    actor = _case_actor(token)
+    case = casebook.export_revision(actor, str(change.case_id), change.case_revision, current_only=True)
+    if case["decision"] != "confirmed":
+        raise JobError(409, "Confirm the comparison case before reviewing a serving change.")
+    with job_manager.result_file(token, case["job_id"], ".sqlite3"):
+        result = job_manager.get(token, case["job_id"])["result"]
+    manifest = result["analysis_manifest"]
+    serving = manifest.get("serving", {})
+    impact = result["evidence_summary"].get("rollout_impact")
+    if not serving.get("shadow") or impact is None:
+        raise JobError(409, "The case needs a capture with paired serving decisions.")
+    if serving.get("rollout", {}).get("arm") == "fallback":
+        raise JobError(409, "The case's assigned candidate failed to score. Review a successful capture.")
+    active, _, _ = _detector_snapshot()
+    capture = manifest["capture"]
+    current_policy = describe_detection_policy(active, describe_detector(active, source_format=capture["format"]))
+    if manifest["policy"]["sha256"] != current_policy["sha256"]:
+        raise JobError(409, "The existing detector policy changed since the case capture was scored.")
+    return {
+        "case_id": case["id"], "case_revision": case["revision"], "case_decision": case["decision"],
+        "analysis_id": case["job_id"], "capture_sha256": capture["sha256"],
+        "policy_sha256": manifest["policy"]["sha256"], "serving_revision": serving["revision"],
+        "baseline": serving["rollout"]["baseline"] if "rollout" in serving else serving["active"],
+        "candidate": serving["shadow"], "impact": impact,
+        "pinned_evidence": {kind: len(refs) for kind, refs in case["pins"].items()},
+    }
+
+
 @app.post("/models/serving/{action}", dependencies=_SERVING_ACCESS)
-def change_serving_primary(action: Literal["promote", "rollback"], change: ServingChange):
-    return _change_lifecycle(_serving_registry().change, action, change.actor, change.reason, change.expected_revision)
+def change_serving_primary(action: Literal["stage", "advance", "promote", "rollback"], change: ServingRolloutChange,
+                           request: Request):
+    with serving_change_lock:
+        registry = _serving_registry()
+        review = _serving_case_review(request, change) if action != "rollback" else None
+        try:
+            return registry.change(action, change.actor, change.reason, change.expected_revision, review=review)
+        except LifecycleError as exc:
+            raise JobError(exc.status_code, exc.detail) from exc
 
 
 @app.get("/models/comparison/benchmark", dependencies=[Depends(_private_job_headers)])
@@ -1311,6 +1499,80 @@ jobs = APIRouter(prefix="/jobs", dependencies=[Depends(_private_job_headers)])
 @jobs.post("/session")
 def create_job_session():
     return {"token": job_manager.issue_session(), "max_upload_bytes": MAX_JOB_UPLOAD_BYTES}
+
+
+RevisionSegmentIndex = Annotated[int, RoutePath(ge=0, lt=MAX_SEGMENTS)]
+
+
+@jobs.post("/revisions", status_code=202)
+def create_evidence_revision(body: RevisionInput, token: str = Depends(_job_token)):
+    settings = body.model_dump(mode="json", exclude={"submission_id"})
+    filename = _job_filename(body.filename)
+    if not filename.lower().endswith(".csv"):
+        raise JobError(422, "Flow revisions require normalized CSV segments.")
+    settings["filename"] = filename
+    return job_manager.reserve_revision(token, str(body.submission_id), settings)
+
+
+async def _receive_revision_segment(request, stage, expected):
+    digest = hashlib.sha256()
+    size = 0
+    with (stage.open("xb") if stage is not None else nullcontext()) as output:
+        async for block in request.stream():
+            size += len(block)
+            if size > expected["size"]:
+                raise JobError(413, "The segment exceeds its declared size.")
+            digest.update(block)
+            if output is not None:
+                output.write(block)
+    if size != expected["size"] or digest.hexdigest() != expected["sha256"]:
+        raise JobError(422, "The segment bytes do not match the revision manifest.")
+
+
+@jobs.put("/{job_id}/segments/{index}")
+async def put_evidence_segment(request: Request, job_id: str, index: RevisionSegmentIndex,
+                               token: str = Depends(_job_token)):
+    stage, expected = await run_in_threadpool(job_manager.open_revision_segment, token, job_id, index)
+    valid = False
+    try:
+        await asyncio.wait_for(_receive_revision_segment(request, stage, expected), timeout=MAX_JOB_UPLOAD_SECONDS)
+        valid = True
+    except asyncio.TimeoutError as exc:
+        raise JobError(408, "Segment upload timed out.") from exc
+    except ClientDisconnect as exc:
+        raise JobError(400, "Segment upload was interrupted.") from exc
+    finally:
+        if stage is not None:
+            status = await run_in_threadpool(job_manager.finish_revision_segment, token, job_id, index, stage, valid=valid)
+    return status if stage is not None else await run_in_threadpool(job_manager.get, token, job_id)
+
+
+@jobs.post("/{job_id}/segments/{index}/feed/{snapshot_id}", dependencies=[Depends(_integration_access)])
+def import_evidence_segment(job_id: str, index: RevisionSegmentIndex, snapshot_id: FlowSnapshotId,
+                            token: str = Depends(_job_token)):
+    if FLOW_FEED_DIR is None:
+        raise JobError(503, "No read-only flow feed is configured.")
+    stage, expected = job_manager.open_revision_segment(token, job_id, index)
+    if stage is None:
+        return job_manager.get(token, job_id)
+    valid = False
+    try:
+        snapshot = get_flow_snapshot(FLOW_FEED_DIR, snapshot_id, max_bytes=expected["size"])
+        if snapshot.size != expected["size"] or copy_flow_snapshot(
+            FLOW_FEED_DIR, snapshot, stage, max_bytes=expected["size"],
+        ) != expected["sha256"]:
+            raise JobError(422, "The feed snapshot does not match the revision manifest.")
+        valid = True
+    except FlowFeedError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+    finally:
+        status = job_manager.finish_revision_segment(token, job_id, index, stage, valid=valid)
+    return status
+
+
+@jobs.post("/{job_id}/commit", status_code=202)
+def commit_evidence_revision(job_id: str, token: str = Depends(_job_token)):
+    return job_manager.enqueue_revision(token, job_id)
 
 
 async def _store_job_upload(request, path, token, job_id, expected_length):
@@ -1457,7 +1719,8 @@ def cancel_analysis_job(job_id: str, token: str = Depends(_job_token)):
 
 
 @jobs.get("/{job_id}/flows")
-def job_flows(
+async def job_flows(
+    request: Request,
     job_id: str,
     q: str = Query("", max_length=200),
     signal: str = Query("all"),
@@ -1465,12 +1728,68 @@ def job_flows(
     flow_number: Optional[int] = Query(None, ge=1, le=2_147_483_647),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0, le=2_147_483_647),
+    paging: Literal["offset", "cursor"] = "offset",
+    cursor: str | None = Query(None, min_length=1, max_length=512),
+    sort: Literal["flow", "event_time"] = "flow",
+    source_ip: str | None = Query(None, min_length=1, max_length=128),
+    destination_ip: str | None = Query(None, min_length=1, max_length=128),
+    start: str | None = Query(None, max_length=35),
+    end: str | None = Query(None, max_length=35),
+    token: str = Depends(_job_token),
+):
+    use_cursor = paging == "cursor" or cursor is not None
+    if use_cursor and offset:
+        raise JobError(422, "Use a cursor or an offset for pagination.")
+
+    def read(cancelled):
+        with job_manager.evidence_query_file(token, job_id) as (path, owner, manifest):
+            scope = snapshot_reference(owner, job_id, manifest)
+            filters = EvidenceFilters(
+                q=q, signal=_validate_flow_signal(signal), event_id=event_id, flow_number=flow_number,
+                source_ip=source_ip.strip().lower() if source_ip is not None else None,
+                destination_ip=destination_ip.strip().lower() if destination_ip is not None else None,
+                start_ns=time_bound(start), end_ns=time_bound(end), sort=sort,
+            )
+            return read_flow_page(
+                path, filters, limit=limit, offset=offset, snapshot_ref=scope,
+                sign=job_manager.sign_evidence_cursor, use_cursor=use_cursor, cursor=cursor, cancelled=cancelled,
+            )
+
+    try:
+        return await _read_evidence_request(request, read)
+    except EvidenceQueryError as exc:
+        raise JobError(422, str(exc)) from exc
+
+
+@jobs.get("/{job_id}/evaluation/disagreement")
+def job_evaluation_disagreement(
+    job_id: str,
+    active: str | None = Query(None, min_length=1, max_length=40),
+    challenger: str | None = Query(None, min_length=1, max_length=40),
+    category: Literal["both_alert", "active_only", "challenger_only", "neither"] | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
     token: str = Depends(_job_token),
 ):
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return _flow_page(
-            path, q=q, signal=signal, event_id=event_id,
-            flow_number=flow_number, limit=limit, offset=offset,
+        return read_review(
+            path, active=active, challenger=challenger, category=category, limit=limit, offset=offset,
+            development_digests=DEVELOPMENT_CAPTURE_SHA256,
+        )
+
+
+@jobs.get("/{job_id}/evaluation/cutoff-preview")
+def job_evaluation_cutoff(
+    job_id: str,
+    active: str = Query(..., min_length=1, max_length=40),
+    challenger: str = Query(..., min_length=1, max_length=40),
+    cutoff: float = Query(..., allow_inf_nan=False),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return cutoff_preview(
+            path, active=active, challenger=challenger, cutoff=cutoff,
+            development_digests=DEVELOPMENT_CAPTURE_SHA256,
         )
 
 
@@ -1547,24 +1866,34 @@ def submit_incident_feedback(
 
 
 @jobs.get("/{job_id}/replay")
-def job_replay(
+async def job_replay(
+    request: Request,
     job_id: str,
     buckets: int = Query(60, ge=1, le=120),
     token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return _replay_overview(path, buckets=buckets)
+    def read(cancelled):
+        with job_manager.evidence_query_file(token, job_id) as (path, owner, manifest):
+            check_read(cancelled)
+            scope = (snapshot_reference(owner, job_id, manifest), buckets)
+            return _REPLAY_OVERVIEWS.read(scope, lambda: _replay_overview(path, buckets=buckets, cancelled=cancelled))
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/replay/windows/{window_index}")
-def job_replay_window(
+async def job_replay_window(
+    request: Request,
     job_id: str,
     window_index: ReplayWindowIndex,
     pages: dict = Depends(_replay_pages),
     token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return _replay_window(path, window_index, pages)
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return _replay_window(path, window_index, pages, cancelled)
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/replay/position")
@@ -1593,63 +1922,86 @@ def _topology_signal(signal: str = Query("all", max_length=32)):
 
 
 @jobs.get("/{job_id}/replay/windows/{window_index}/topology")
-def job_window_topology(
-    job_id: str, window_index: ReplayWindowIndex, limit: TopologyLimit = 20, offset: TopologyOffset = 0,
+async def job_window_topology(
+    request: Request, job_id: str, window_index: ReplayWindowIndex,
+    limit: TopologyLimit = 20, offset: TopologyOffset = 0,
     signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return read_topology(path, "window", window_index, signal=signal, limit=limit, offset=offset)
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return read_topology(path, "window", window_index, signal=signal, limit=limit, offset=offset,
+                                 cancelled=cancelled)
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/replay/windows/{window_index}/topology/flows")
-def job_window_topology_flows(
-    job_id: str, window_index: ReplayWindowIndex, source: TopologyEndpoint, destination: TopologyEndpoint,
+async def job_window_topology_flows(
+    request: Request, job_id: str, window_index: ReplayWindowIndex, source: TopologyEndpoint, destination: TopologyEndpoint,
     limit: TopologyLimit = 25, offset: TopologyOffset = 0,
     signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return read_topology_flows(
-            path, "window", window_index, source=source, destination=destination, signal=signal, limit=limit, offset=offset,
-        )
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return read_topology_flows(
+                path, "window", window_index, source=source, destination=destination, signal=signal,
+                limit=limit, offset=offset, cancelled=cancelled,
+            )
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/incidents/{incident_id}/topology")
-def job_incident_topology(
-    job_id: str, incident_id: IncidentId, limit: TopologyLimit = 20, offset: TopologyOffset = 0,
+async def job_incident_topology(
+    request: Request, job_id: str, incident_id: IncidentId, limit: TopologyLimit = 20, offset: TopologyOffset = 0,
     signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return read_topology(path, "incident", incident_id, signal=signal, limit=limit, offset=offset)
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return read_topology(path, "incident", incident_id, signal=signal, limit=limit, offset=offset,
+                                 cancelled=cancelled)
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/incidents/{incident_id}/topology/flows")
-def job_incident_topology_flows(
-    job_id: str, incident_id: IncidentId, source: TopologyEndpoint, destination: TopologyEndpoint,
+async def job_incident_topology_flows(
+    request: Request, job_id: str, incident_id: IncidentId, source: TopologyEndpoint, destination: TopologyEndpoint,
     limit: TopologyLimit = 25, offset: TopologyOffset = 0,
     signal: str = Depends(_topology_signal), token: str = Depends(_job_token),
 ):
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return read_topology_flows(
-            path, "incident", incident_id, source=source, destination=destination, signal=signal, limit=limit, offset=offset,
-        )
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return read_topology_flows(
+                path, "incident", incident_id, source=source, destination=destination, signal=signal,
+                limit=limit, offset=offset, cancelled=cancelled,
+            )
+
+    return await _read_evidence_request(request, read)
 
 
 @jobs.get("/{job_id}/replay/topology/compare")
-def job_compare_window_topologies(
-    job_id: str, left_window: TopologyComparisonIndex, right_window: TopologyComparisonIndex,
+async def job_compare_window_topologies(
+    request: Request, job_id: str, left_window: TopologyComparisonIndex, right_window: TopologyComparisonIndex,
     left_signal: str = Query("all", max_length=32), right_signal: str = Query("all", max_length=32),
     limit: TopologyLimit = 20, offset: TopologyOffset = 0, token: str = Depends(_job_token),
 ):
     left_signal = _validate_flow_signal(left_signal)
     right_signal = _validate_flow_signal(right_signal)
-    with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return compare_topology_windows(
-            path, left_window=left_window, right_window=right_window, left_signal=left_signal, right_signal=right_signal,
-            limit=limit, offset=offset,
-        )
+    def read(cancelled):
+        with job_manager.result_file(token, job_id, ".sqlite3") as path:
+            return compare_topology_windows(
+                path, left_window=left_window, right_window=right_window, left_signal=left_signal,
+                right_signal=right_signal, limit=limit, offset=offset, cancelled=cancelled,
+            )
+
+    return await _read_evidence_request(request, read)
 
 
-def _job_siem_export(token, job_id):
+SiemProfile = Literal[LEGACY_PROFILE, OCSF_PROFILE]
+
+
+def _job_siem_export(token, job_id, profile):
     status = job_manager.get(token, job_id)
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
         manifest = status.get("result", {}).get("analysis_manifest", {})
@@ -1664,33 +2016,55 @@ def _job_siem_export(token, job_id):
                 bytes.fromhex(policy_digest) + bytes.fromhex(primary["bundle_manifest_sha256"]),
             ).hexdigest()
         try:
-            return build_siem_export(path, capture_sha256=capture_digest, policy_sha256=policy_digest)
+            return build_siem_export(path, capture_sha256=capture_digest, policy_sha256=policy_digest, profile=profile)
         except SiemExportError as exc:
             raise JobError(exc.status_code, exc.detail) from exc
 
 
 @jobs.get("/{job_id}/siem-export")
-def download_siem_findings(job_id: str, token: str = Depends(_job_token)):
-    export = _job_siem_export(token, job_id)
+def download_siem_findings(job_id: str, profile: SiemProfile = LEGACY_PROFILE, token: str = Depends(_job_token)):
+    export = _job_siem_export(token, job_id, profile)
     return Response(
         content=export.content,
         media_type="application/x-ndjson",
         headers={
             "Content-Disposition": f'attachment; filename="netra-{export.export_id}.ndjson"',
             "Cache-Control": "no-store",
+            "X-Netra-Export-Profile": profile,
+            "X-Netra-Untimed-Findings": str(export.untimed_count),
         },
     )
 
 
 @jobs.post("/{job_id}/siem-export", dependencies=[Depends(_integration_access)])
-def publish_siem_findings(job_id: str, token: str = Depends(_job_token)):
+def publish_siem_findings(job_id: str, profile: SiemProfile = LEGACY_PROFILE, token: str = Depends(_job_token)):
     if SIEM_OUTBOX_DIR is None:
         raise JobError(503, "No local SIEM outbox is configured.")
-    export = _job_siem_export(token, job_id)
+    export = _job_siem_export(token, job_id, profile)
     try:
-        return publish_siem_export(SIEM_OUTBOX_DIR, export)
+        receipt = publish_siem_export(SIEM_OUTBOX_DIR, export)
+        if profile == OCSF_PROFILE:
+            receipt.update(profile=profile, untimed_count=export.untimed_count)
+            if siem_delivery is not None:
+                receipt["delivery"] = siem_delivery.deliver(export)
+        return receipt
     except SiemExportError as exc:
         raise JobError(exc.status_code, exc.detail) from exc
+
+
+@jobs.get("/{job_id}/siem-delivery", dependencies=[Depends(_integration_access)])
+def siem_delivery_status(job_id: str, token: str = Depends(_job_token)):
+    if siem_delivery is None:
+        raise JobError(503, "No SIEM collector is configured.")
+    export = _job_siem_export(token, job_id, OCSF_PROFILE)
+    try:
+        delivery = siem_delivery.status(export.export_id) if export.record_count else {
+            "state": "empty", "attempts": 0, "updated_at": None,
+        }
+    except SiemExportError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+    return {"export_id": export.export_id, "record_count": export.record_count, "untimed_count": export.untimed_count,
+            "profile": OCSF_PROFILE, "delivery": delivery}
 
 
 class JobDownload(FileResponse):
@@ -1720,7 +2094,7 @@ app.include_router(jobs)
 
 
 class CasePins(BaseModel, extra="forbid"):
-    flows: list[Annotated[int, Field(strict=True, ge=1, le=100_000)]] = Field(default_factory=list, max_length=25)
+    flows: list[Annotated[int, Field(strict=True, ge=1, le=1_000_000)]] = Field(default_factory=list, max_length=25)
     incidents: list[Annotated[str, Field(min_length=1, max_length=96)]] = Field(default_factory=list, max_length=15)
     windows: list[Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]] = Field(default_factory=list, max_length=15)
 

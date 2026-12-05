@@ -14,7 +14,8 @@ _MODEL_PAIRS = (
 )
 
 
-def _decision_flags(results, metadata, policy):
+def detection_decisions(results, metadata, policy):
+    """Return each enabled signal's recorded decisions on usable observations."""
     predicted_class = results.get("predicted_class")
     binary = results.get("is_model_generalized_attack")
     if binary is None:
@@ -82,7 +83,7 @@ def _measure_disagreement(left, right, decisions, total_rows):
     }
 
 
-def evaluate_detection_policy(actual_labels, results, metadata, policy):
+def evaluate_detection_policy(actual_labels, results, metadata, policy, *, decisions=None):
     """Evaluate aligned flow decisions and pairwise model disagreement.
 
     A signal is eligible on rows with usable decisions and its required
@@ -100,7 +101,8 @@ def evaluate_detection_policy(actual_labels, results, metadata, policy):
             raise ValueError("Ground-truth labels and predictions must share the same row index.")
         actual_attack = labels.ne("BENIGN")
 
-    decisions = _decision_flags(results, metadata, policy)
+    if decisions is None:
+        decisions = detection_decisions(results, metadata, policy)
     total_rows = len(results)
     return {
         "total_flows": total_rows,

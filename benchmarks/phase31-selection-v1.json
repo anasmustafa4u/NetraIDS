@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "version": "netraids-phase31-selection-v1",
+  "registered_at": "2026-12-04T23:10:47+05:30",
+  "inputs": {
+    "corpus_sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a",
+    "candidate_receipt_sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196",
+    "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+    "protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5",
+    "locked_selection_sha256": "517d9242e2554fa95547cda6cfb9696aaae9a76d82e203197bd41817fdb42911"
+  },
+  "base_model": "boosted_trees",
+  "matched_training_rows": 900000,
+  "candidate_gates": {
+    "cutoff_only": "Score all eligible flows.",
+    "missing_rates": "Abstain if either derived rate is unavailable.",
+    "outside_training_range": "Abstain if any observed feature falls outside its closed finite training range. Missing rates alone do not trigger this gate."
+  },
+  "comparators": ["locked_boosted_trees", "locked_logistic_regression", "always_benign"],
+  "calibration": {
+    "benign_false_alert_budget": {"numerator": 1, "denominator": 1000},
+    "minimum_attack_recall": 0.1,
+    "comparison": ">",
+    "ranking": ["true_positives_desc", "false_alerts_asc", "scored_rows_desc", "policy_id_asc"],
+    "abstention": "Charge the benign alert budget and recall floor to all in-scope labeled flows. An abstained attack is undetected for population recall. Use a finite score below the model score range for abstentions during cutoff calculation only.",
+    "locked_cutoff_contrast": "Also apply each candidate gate at the inherited boosted-trees cutoff to isolate the effect of changing coverage alone."
+  },
+  "uncertainty": {
+    "group_unit": "original independently recorded capture group within each testbed",
+    "paired_group_bootstrap": "Use the frozen Phase 18 group support, draw settings, and sparse policy for a later confirmatory result.",
+    "development_interpretation": "The earlier study has already measured these development recordings. Each evaluation partition has one original group. Report exact descriptive counts without capture-group intervals."
+  },
+  "reproduction": "On the pinned runtime, require exact cutoff, ranking, decision and aggregate count agreement across fresh runs.",
+  "scope": "Development only. Fit evidence gates on training data. Lock thresholds and select on calibration before opening development_test. Keep all independent artifacts and scores sealed."
+}

@@ -75,24 +75,24 @@ def write_fixture(directory):
     print(f"Wrote synthetic models and an {FLOW_COUNT}-flow capture under {directory}", flush=True)
 
 
-def write_browser_capture(directory):
-    """Expand the eight sample flows into 100 occupied UTC minutes with distinct flow IDs."""
+def write_browser_capture(directory, *, flow_count=BROWSER_FLOW_COUNT, filename="capture-performance.csv"):
+    """Expand the eight sample flows into occupied UTC minutes with distinct flow IDs."""
     with (directory / "capture.csv").open(newline="", encoding="utf-8") as source:
         reader = csv.DictReader(source)
         fields = reader.fieldnames
         sample = list(reader)
     start = datetime(2025, 1, 1, 12, tzinfo=timezone.utc)
-    with (directory / "capture-performance.csv").open("x", newline="", encoding="utf-8") as destination:
+    with (directory / filename).open("x", newline="", encoding="utf-8") as destination:
         writer = csv.DictWriter(destination, fields)
         writer.writeheader()
-        for index in range(BROWSER_FLOW_COUNT):
+        for index in range(flow_count):
             row = sample[index % len(sample)].copy()
             row["Flow ID"] = f"synthetic-performance-{index + 1}"
-            row["Source Port"] = 40_000 + index
+            row["Source Port"] = 40_000 + index % 20_000
             observed = start + timedelta(minutes=index // 100, seconds=index % 60)
             row["Timestamp"] = observed.isoformat().replace("+00:00", "Z")
             writer.writerow(row)
-    print(f"Wrote a {BROWSER_FLOW_COUNT:,}-flow browser benchmark capture under {directory}", flush=True)
+    print(f"Wrote a {flow_count:,}-flow browser benchmark capture under {directory}", flush=True)
 
 
 def request(url, path, *, method="GET", token=None, data=None):

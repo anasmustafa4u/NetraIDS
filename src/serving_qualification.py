@@ -50,6 +50,33 @@ def _calibration_matches(candidate_id, artifact_sha256, cutoff, protocol, select
             and fp * budget["denominator"] <= (tn + fp) * budget["numerator"])
 
 
+def evaluate_recording_intervals(counts, protocol):
+    """Measure the registered recall and false-alert bounds on original groups."""
+    # The paired estimator needs matching denominators. Only the candidate's
+    # intervals govern the operating-point claim.
+    baseline = {group: (tn + fp, 0, fn + tp, 0) for group, (tn, fp, fn, tp) in counts.items()}
+    uncertainty = paired_group_uncertainty(counts, baseline, protocol["uncertainty"]["paired_group_bootstrap"])
+    recall = uncertainty["candidate"]["attack_recall"]
+    false_alert = uncertainty["candidate"]["benign_false_alert_rate"]
+    bounds = protocol["confirmation"]
+    floor, cap = bounds["minimum_attack_recall"], bounds["max_benign_false_alert_rate"]
+    if not all(_finite(bound) and 0 <= bound <= 1 for bound in (floor, cap)):
+        raise ValueError("The independent confirmation bounds are invalid.")
+    status = "meets_registered_bounds"
+    reason = "The frozen calibration nominee meets the independent recall and false-alert requirements."
+    if not recall["available"] or not false_alert["available"]:
+        status = "inconclusive"
+        reason = "The independent recording groups do not support both required uncertainty intervals."
+    elif recall["estimate"] < floor or recall["interval"][0] < floor:
+        status = "threshold_requirements_not_met"
+        reason = "Independent attack recall or its lower interval endpoint is below the registered floor."
+    elif false_alert["estimate"] > cap or false_alert["interval"][1] > cap:
+        status = "threshold_requirements_not_met"
+        reason = "Independent benign false-alert rate or its upper interval endpoint exceeds the registered cap."
+    return {"status": status, "eligible": status == "meets_registered_bounds",
+            "reason": reason, "uncertainty": uncertainty}
+
+
 def _qualified_external(candidate_id, artifact_sha256, cutoff, protocol, evaluation, fingerprints):
     external = evaluation["external"]
     if external["candidate_id"] != protocol["holdouts"]["primary_external_candidate"] or external["status"] != "confirmed":
@@ -74,28 +101,15 @@ def _qualified_external(candidate_id, artifact_sha256, cutoff, protocol, evaluat
             or rows != confirmation["eligible_rows"]):
         return _blocked("Independent confirmation has overlapping recordings or incomplete scoring coverage.")
 
-    # The operating-point claim only needs the candidate's rates. The always-
-    # benign comparator supplies identical class counts to the paired estimator.
-    baseline = {group: (tn + fp, 0, fn + tp, 0) for group, (tn, fp, fn, tp) in counts.items()}
-    uncertainty = paired_group_uncertainty(counts, baseline, protocol["uncertainty"]["paired_group_bootstrap"])
-    recall = uncertainty["candidate"]["attack_recall"]
-    false_alert = uncertainty["candidate"]["benign_false_alert_rate"]
-    if not recall["available"] or not false_alert["available"]:
-        return _blocked("The independent recording groups do not support both required uncertainty intervals.")
-    bounds = protocol["confirmation"]
-    floor, cap = bounds["minimum_attack_recall"], bounds["max_benign_false_alert_rate"]
-    if not all(_finite(bound) and 0 <= bound <= 1 for bound in (floor, cap)):
-        return _blocked("The independent confirmation bounds are invalid.")
-    if recall["estimate"] < floor or recall["interval"][0] < floor:
-        return _blocked("Independent attack recall or its lower interval endpoint is below the registered floor.")
-    if false_alert["estimate"] > cap or false_alert["interval"][1] > cap:
-        return _blocked("Independent benign false-alert rate or its upper interval endpoint exceeds the registered cap.")
+    gate = evaluate_recording_intervals(counts, protocol)
+    if not gate["eligible"]:
+        return _blocked(gate["reason"])
+    uncertainty = gate["uncertainty"]
     return {
         "eligible": True,
-        "reason": "The frozen calibration nominee meets the independent recall and false-alert requirements.",
+        "reason": gate["reason"],
         "testbed": external["candidate_id"], "rows_scored": rows,
-        "recording_groups": uncertainty["groups"], "attack_recall": recall,
-        "benign_false_alert_rate": false_alert,
+        "recording_groups": uncertainty["groups"], **uncertainty["candidate"],
     }
 
 

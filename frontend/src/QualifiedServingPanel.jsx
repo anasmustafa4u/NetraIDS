@@ -4,12 +4,15 @@ import useEvidencePage from "./useEvidencePage.js";
 
 const REQUEST_TIMEOUT = 30_000;
 const utcDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 3 });
 const decisionSources = { legacy: "Existing detector", qualified_candidate: "Qualified candidate" };
 const actions = {
   shadow: "Updated shadow candidate",
   select_shadow: "Selected shadow candidate",
   clear_shadow: "Cleared shadow candidate",
-  promote: "Promoted shadow candidate",
+  stage: "Started 10% rollout",
+  advance: "Advanced to 50% rollout",
+  promote: "Promoted candidate to full exposure",
   rollback: "Rolled back primary model",
 };
 
@@ -42,13 +45,15 @@ function Candidate({ model, empty }) {
 }
 
 function ServingRoles({ configuration, capture = false }) {
+  const staged = Boolean(configuration?.exposure_percent);
+  const rollbackTarget = staged ? configuration.active : configuration?.previous_active;
   return (
     <dl className="lifecycle-roles">
-      <div><dt>Primary detector</dt><dd><Candidate model={configuration?.active} empty="Existing detector" /></dd></div>
-      <div><dt>Shadow candidate</dt><dd><Candidate model={configuration?.shadow} empty="None selected" /></dd></div>
+      <div><dt>{staged ? "Baseline detector" : "Primary detector"}</dt><dd><Candidate model={configuration?.active} empty="Existing detector" /></dd></div>
+      <div><dt>{staged ? "Rollout candidate" : "Shadow candidate"}</dt><dd><Candidate model={configuration?.shadow} empty="None selected" /></dd></div>
       {!capture && (
         <div><dt>Rollback target</dt><dd>
-          <Candidate model={configuration?.previous_active} empty={configuration?.can_rollback ? "Existing detector" : "None available"} />
+          <Candidate model={rollbackTarget} empty={staged || configuration?.can_rollback ? "Existing detector" : "None available"} />
         </dd></div>
       )}
     </dl>
@@ -123,6 +128,45 @@ function ScoringSummary({ title, summary, shadow = false }) {
   );
 }
 
+function RolloutImpact({ impact }) {
+  if (!impact) return null;
+  const metrics = [
+    ["Paired flows", impact.paired_flows], ["Unpaired flows", impact.unpaired_flows],
+    ["Disagreeing flows", impact.disagreeing_flows], ["Baseline incidents", impact.baseline.incidents],
+    ["Candidate incidents", impact.challenger.incidents], ["Incident change", impact.incident_delta],
+    ["Baseline incident-linked flows", impact.baseline.incident_flows],
+    ["Candidate incident-linked flows", impact.challenger.incident_flows],
+    ["Incident-linked flow change", impact.incident_flow_delta],
+  ];
+  return (
+    <div className="serving-score-summary">
+      <h4>Paired rollout impact</h4>
+      <dl className="lifecycle-metrics">
+        {metrics.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{count(value)}</dd></div>)}
+      </dl>
+    </div>
+  );
+}
+
+function RecordedQualification({ qualification }) {
+  if (!qualification?.eligible) return null;
+  return (
+    <dl className="lifecycle-metrics" aria-label="Independent qualification">
+      <div><dt>Independent recording groups</dt><dd>{count(qualification.recording_groups?.scored)}</dd></div>
+      {[
+        ["Attack recall", qualification.attack_recall],
+        ["Benign false-alert rate", qualification.benign_false_alert_rate],
+      ].map(([name, statistic]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{Number.isFinite(statistic?.estimate) ? percent.format(statistic.estimate) : "Unavailable"}</dd>
+          {statistic?.interval && <dd className="lifecycle-muted">95% interval {statistic.interval.map((bound) => percent.format(bound)).join("–")}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function CaptureServing({ results }) {
   const report = results?.model_serving;
   return (
@@ -138,8 +182,14 @@ function CaptureServing({ results }) {
           {report.primary_decision_source && (
             <p className="lifecycle-muted">Decision source <strong>{decisionSources[report.primary_decision_source] ?? label(report.primary_decision_source)}</strong></p>
           )}
+          {report.rollout && <p className="lifecycle-muted">
+            {report.rollout.exposure_percent}% rollout · Bucket {report.rollout.bucket} · {
+              { baseline: "Baseline", challenger: "Rollout candidate", fallback: "Baseline fallback" }[report.rollout.arm]
+            }
+          </p>}
           <ScoringSummary title="Primary scoring" summary={report.primary} />
           <ScoringSummary title="Shadow comparison" summary={report.shadow_comparison} shadow />
+          <RolloutImpact impact={results.evidence_summary?.rollout_impact} />
           {report.shadow_error && <p className="lifecycle-error" role="status">{report.shadow_error}</p>}
         </>
       )}
@@ -167,6 +217,13 @@ function ServingHistory({ history }) {
                   <div><p>Before</p><ServingRoles configuration={entry.before} /></div>
                   <div><p>After</p><ServingRoles configuration={entry.after} /></div>
                 </div>
+                {entry.review && <>
+                  <p className="lifecycle-muted">Confirmed case <code>{entry.review.case_id}</code> · Case revision {entry.review.case_revision}</p>
+                  <p className="lifecycle-muted">Capture SHA-256 <code>{entry.review.capture_sha256}</code></p>
+                  {entry.qualification?.reason && <p className="lifecycle-muted">{entry.qualification.reason}</p>}
+                  <RecordedQualification qualification={entry.qualification} />
+                  <RolloutImpact impact={entry.review.impact} />
+                </>}
               </details>
             </li>
           ))}
@@ -176,11 +233,12 @@ function ServingHistory({ history }) {
   );
 }
 
-function ServingControls({ registry, disabled, onChange }) {
+function ServingControls({ registry, disabled, onChange, casesRequest, results, onOpenCasebook }) {
   const [action, setAction] = useState("shadow");
   const [selection, setSelection] = useState(null);
   const [actor, setActor] = useState("");
   const [reason, setReason] = useState("");
+  const [caseId, setCaseId] = useState("");
   const currentShadow = registry.shadow?.candidate_id ?? "";
   const candidates = (registry.candidates ?? []).filter((candidate) => candidate.candidate_id !== registry.active?.candidate_id);
   const validSelection = selection === "" || candidates.some((model) => model.candidate_id === selection);
@@ -188,25 +246,35 @@ function ServingControls({ registry, disabled, onChange }) {
   const candidate = candidates.find((model) => model.candidate_id === candidateId);
   const installedShadow = candidates.find((model) => model.candidate_id === currentShadow);
   const shadowToPromote = registry.shadow && { ...registry.shadow, qualification: registry.shadow.qualification ?? installedShadow?.qualification };
-  const canSelect = (candidateId !== currentShadow || Boolean(candidateId && registry.error)) && (!candidateId || Boolean(candidate));
+  const exposure = registry.exposure_percent ?? 0;
+  const nextStep = { 0: ["stage", "Start 10% rollout"], 10: ["advance", "Advance to 50%"], 50: ["promote", "Promote to full exposure"] }[exposure];
+  const currentComparison = results?.model_serving?.revision === registry.revision
+    && results?.model_serving?.rollout?.arm !== "fallback" && results?.evidence_summary?.rollout_impact;
+  const comparisonCases = currentComparison ? (casesRequest.data?.cases ?? []).filter((item) =>
+    item.job_id === results.job_id && item.role === "owner" && item.decision === "confirmed") : [];
+  const comparisonCase = comparisonCases.find((item) => item.id === caseId);
+  const canSelect = !exposure && (candidateId !== currentShadow || Boolean(candidateId && registry.error)) && (!candidateId || Boolean(candidate));
   const canPromote = !registry.error && canPromoteCandidate(registry, shadowToPromote);
-  const canRollback = Boolean(registry.can_rollback ?? registry.previous_active);
-  const canApply = { shadow: canSelect, promote: canPromote, rollback: canRollback }[action];
-  const submitLabel = { shadow: "Save shadow selection", promote: "Promote shadow candidate", rollback: "Roll back primary model" }[action];
+  const canRollback = exposure > 0 || Boolean(registry.can_rollback ?? registry.previous_active);
+  const canApply = { shadow: canSelect, rollout: canPromote && Boolean(comparisonCase), rollback: canRollback }[action];
+  const submitLabel = { shadow: "Save shadow selection", rollout: nextStep[1], rollback: "Roll back primary model" }[action];
+  const rollbackTarget = exposure ? registry.active : registry.previous_active;
   const promotionReason = registry.error ?? qualificationFor(registry, shadowToPromote)?.reason ?? "Qualification is pending.";
 
   async function submit(event) {
     event.preventDefault();
     if (!canApply || disabled || !actor.trim() || !reason.trim()) return;
-    const applied = await onChange(action, {
+    const applied = await onChange(action === "rollout" ? nextStep[0] : action, {
       expected_revision: registry.revision,
       actor: actor.trim(),
       reason: reason.trim(),
       ...(action === "shadow" && { candidate_id: candidateId || null }),
+      ...(action === "rollout" && { case_id: comparisonCase.id, case_revision: comparisonCase.revision }),
     });
     if (applied) {
       setSelection(null);
       setReason("");
+      setCaseId("");
     }
   }
 
@@ -216,7 +284,7 @@ function ServingControls({ registry, disabled, onChange }) {
         <label>Serving change
           <select value={action} onChange={(event) => setAction(event.target.value)}>
             <option value="shadow">Select or clear shadow</option>
-            <option value="promote">Promote shadow candidate</option>
+            <option value="rollout">{nextStep[1]}</option>
             <option value="rollback">Roll back primary model</option>
           </select>
         </label>
@@ -231,11 +299,25 @@ function ServingControls({ registry, disabled, onChange }) {
             </select>
           </label>
         )}
-        {action === "promote" && <p className="lifecycle-muted">{canPromote
-          ? <>New primary model <strong>{currentShadow}</strong></>
-          : currentShadow ? promotionReason : "Select a shadow candidate that qualifies for promotion."}</p>}
+        {action === "shadow" && exposure > 0 && <p className="lifecycle-muted">Finish or roll back the rollout to change the candidate.</p>}
+        {action === "rollout" && (canPromote ? (
+          <>
+            {!currentComparison && <p className="lifecycle-muted">Analyze a capture with paired decisions under the live serving revision.</p>}
+            {currentComparison && <>
+              <label>Confirmed comparison case
+                <select value={comparisonCase?.id ?? ""} onChange={(event) => setCaseId(event.target.value)}>
+                  <option value="">Choose a case</option>
+                  {comparisonCases.map((item) => <option value={item.id} key={item.id}>{item.title} · Revision {item.revision}</option>)}
+                </select>
+              </label>
+              {casesRequest.loading && <p className="lifecycle-muted" role="status">Loading comparison cases…</p>}
+              {casesRequest.error && <p className="lifecycle-error" role="alert">{casesRequest.error}</p>}
+              {!comparisonCases.length && <button type="button" className="inspect-flow-btn" onClick={onOpenCasebook}>Review this capture in Casebook</button>}
+            </>}
+          </>
+        ) : <p className="lifecycle-muted">{currentShadow ? promotionReason : "Select a shadow candidate that qualifies for rollout."}</p>)}
         {action === "rollback" && <p className="lifecycle-muted">{canRollback
-          ? <>Restore <strong>{registry.previous_active?.candidate_id ?? "the existing detector"}</strong></>
+          ? <>Restore <strong>{rollbackTarget?.candidate_id ?? "the existing detector"}</strong> for new captures.</>
           : "A previous serving configuration is required for rollback."}</p>}
         <label>Operator name
           <input value={actor} onChange={(event) => setActor(event.target.value)} maxLength={120} required />
@@ -249,12 +331,15 @@ function ServingControls({ registry, disabled, onChange }) {
   );
 }
 
-export default function QualifiedServingPanel({ apiBase, token, operatorTokenConfigured, results, readResponse }) {
+export default function QualifiedServingPanel({ apiBase, token, operatorTokenConfigured, results, readResponse,
+  getAuthHeaders, onOpenCasebook }) {
   const url = `${apiBase}/models/serving`;
   const status = useEvidencePage(`${url}/status`, undefined, true);
   const [operator, setOperator] = useState(null);
   const current = operator?.token === token ? operator : null;
   const registry = current?.registry;
+  const hasComparison = Boolean(registry && results?.evidence_summary?.rollout_impact);
+  const casesRequest = useEvidencePage(hasComparison ? `${apiBase}/cases` : null, getAuthHeaders);
   const pending = current?.pending;
   const stale = registry && status.data?.revision > registry.revision;
   const configuration = registry && (!status.data || registry.revision > status.data.revision) ? registry : status.data;
@@ -271,7 +356,10 @@ export default function QualifiedServingPanel({ apiBase, token, operatorTokenCon
 
     function fetchOperator(path = "", body) {
       return fetch(`${url}${path}`, {
-        headers: { "X-Netra-Integration-Token": token, ...(body && { "Content-Type": "application/json" }) },
+        headers: {
+          "X-Netra-Integration-Token": token, ...(body && { "Content-Type": "application/json" }),
+          ...(body?.case_id && getAuthHeaders()),
+        },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT)]),
         ...(body && { method: "POST", body: JSON.stringify(body) }),
       });
@@ -317,6 +405,7 @@ export default function QualifiedServingPanel({ apiBase, token, operatorTokenCon
       {configuration ? (
         <>
           <p className="lifecycle-meta">Live serving revision {count(configuration.revision)}</p>
+          {configuration.exposure_percent > 0 && <p className="lifecycle-meta">Candidate exposure {configuration.exposure_percent}%</p>}
           {configuration.error && <p className="lifecycle-error" role="status">{configuration.error}</p>}
           <ServingRoles configuration={configuration} />
           <ServingQualification configuration={configuration} />
@@ -336,7 +425,8 @@ export default function QualifiedServingPanel({ apiBase, token, operatorTokenCon
           {current?.message && <p className="lifecycle-message" role="status">{current.message}</p>}
           {current?.error && <p className="lifecycle-error" role="alert">{current.error}</p>}
           {registry && <>
-            <ServingControls registry={stale ? registry : configuration} disabled={Boolean(pending || stale)} onChange={request} />
+            <ServingControls registry={stale ? registry : configuration} disabled={Boolean(pending || stale)} onChange={request}
+              casesRequest={casesRequest} results={results} onOpenCasebook={onOpenCasebook} />
             <ServingHistory history={registry.history} />
           </>}
         </div>

@@ -35,9 +35,10 @@ def _validate_population(targets, metadata, required_columns):
         raise ValueError("Each capture ID must belong to one recording group.")
 
 
-def load_development_matrix(corpus_dir, manifest):
-    """Verify the development CSV against a trusted receipt, then parse it in file order."""
-    partition = "development_test"
+def load_development_matrix(corpus_dir, manifest, *, partition="development_test"):
+    """Verify the chosen development evaluation split and parse it in file order."""
+    if partition not in {"calibration", "development_test"}:
+        raise ValueError("The evaluation partition must be calibration or development_test.")
     expected = manifest["splits"][partition]
     filename = f"{partition}.csv"
     if expected["filename"] != filename:

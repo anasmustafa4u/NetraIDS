@@ -9,7 +9,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from src.siem_export import SiemExportError, build_siem_export, publish_siem_export
+from src.siem_export import OCSF_PROFILE, SiemExportError, build_siem_export, publish_siem_export
 
 
 CAPTURE_SHA256 = "a" * 64
@@ -80,6 +80,26 @@ class SiemExportTests(unittest.TestCase):
         changed = self._export(policy_sha256="c" * 64)
         self.assertNotEqual(changed.export_id, export.export_id)
         self.assertNotEqual(json.loads(changed.content)["event_id"], original_row["event_id"])
+
+    def test_ocsf_maps_observed_minutes_and_reports_omitted_untimed_findings(self):
+        self._insert(1, {"kind": "single_flow", "flow_count": 1})
+        self._insert(2, {
+            "kind": "model_window", "flow_count": 4,
+            "first_seen": "2024-01-01T02:03:42Z", "signals": {"known": 3, "private tag": 1},
+            "source_ip": "192.0.2.15", "review_note": "private review",
+        })
+        legacy = [json.loads(line) for line in self._export().content.splitlines()]
+        export = build_siem_export(self.path, capture_sha256=CAPTURE_SHA256, policy_sha256=POLICY_SHA256,
+                                   profile=OCSF_PROFILE)
+        self.assertEqual((export.record_count, export.untimed_count), (1, 1))
+        self.assertEqual(json.loads(export.content), {
+            "category_uid": 2, "class_uid": 2004, "activity_id": 1, "type_uid": 200401,
+            "severity_id": 0, "time": 1704074580000,
+            "metadata": {"version": "1.4.0", "product": {"name": "NetraIDS", "vendor_name": "NetraIDS"}},
+            "finding_info": {"uid": legacy[1]["event_id"], "title": "NetraIDS endpoint activity detection"},
+            "unmapped": {"netraids": {"profile": OCSF_PROFILE, "kind": "model_window", "flow_count": 4,
+                                     "signals": {"known": 3}}},
+        })
 
     def test_legacy_or_invalid_summaries_fail_closed(self):
         older = self.path.with_name("legacy.sqlite3")

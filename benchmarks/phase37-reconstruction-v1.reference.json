@@ -1,0 +1,350 @@
+{
+  "capture_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+  "focus_connection": {
+    "destination_ip": "192.0.2.25",
+    "destination_port": 443,
+    "protocol": 6,
+    "source_ip": "198.51.100.10"
+  },
+  "late_flow_refs": [
+    "flow:v1:2df19d8403a5e5cebb75877d904361b51bb4d03ec860cf35288bfbf1e583ab4e"
+  ],
+  "opening_decision": {
+    "cutoff": 40,
+    "decision_ref": "decision:v1:42c13e629e3eb83b06ea92da0f70ccc048a9fd0ef29960e80725872413f8d63c",
+    "decision_time": "2025-01-01T12:00:24Z",
+    "flow_ref": "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e",
+    "ordinal": 1,
+    "outcome": "alert",
+    "packet_count": 50,
+    "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+    "snapshot_ref": "snapshot:v1:487ae72787fa2ce9e047eb7afc66b7b832a7450b1e289b56413f9efb0527fbdd"
+  },
+  "paired_comparison": {
+    "baseline": [
+      {
+        "cutoff": 40,
+        "decision_ref": "decision:v1:d31adbe705daf7fa828303a34e7ba5aeaf004e0e38f948b395854e31301eb0e7",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e",
+        "ordinal": 1,
+        "outcome": "alert",
+        "packet_count": 50,
+        "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 40,
+        "decision_ref": "decision:v1:d9fca84147110c11c5ff61ca41d4e9fbb89526213570746603e8b02f34e9da47",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:2df19d8403a5e5cebb75877d904361b51bb4d03ec860cf35288bfbf1e583ab4e",
+        "ordinal": 2,
+        "outcome": "clear",
+        "packet_count": 30,
+        "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 40,
+        "decision_ref": "decision:v1:09541048a218266aa94f528fc64fd4684918ed16424a524e61a81d7f80ec0ce6",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:ac7ee100b57fc8c2e58d0925cc1e83946516d46415819edefcf11e228ba48a8a",
+        "ordinal": 4,
+        "outcome": "alert",
+        "packet_count": 90,
+        "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 40,
+        "decision_ref": "decision:v1:b047590b714b67bcd24a1ec8b03a0d0768d4bd8e7ba4d37b70f0beb5673968a1",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:333bd7013e5f1dc723a1d177996b113d24442404c1cd19369ce65224a9ea78a7",
+        "ordinal": 5,
+        "outcome": "alert",
+        "packet_count": 64,
+        "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 40,
+        "decision_ref": "decision:v1:659b3a018084aed93d37d9fe488ef9e505f7fccb0ca19c4cf66352cb7d9cbe1a",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:1d0e4c5d1e1f74ef04d36aaef9bf6f786936ddbdb8615efef59ccf640f3478d2",
+        "ordinal": 6,
+        "outcome": "clear",
+        "packet_count": 11,
+        "policy_sha256": "9d5021539565feda4b74a6325665964ebde6d1e90fbc91b26a9987022de54004",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      }
+    ],
+    "baseline_alerts": 3,
+    "challenger": [
+      {
+        "cutoff": 60,
+        "decision_ref": "decision:v1:32c4c41e18ca432ee74be39839ceefc635d8ade3f1fb21e2db70541eff1cd895",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e",
+        "ordinal": 1,
+        "outcome": "clear",
+        "packet_count": 50,
+        "policy_sha256": "d9ca7a06a1cadbf097d3e55d66f3b23cdef8d55fdb9d7184ea38030b0bf9a5e0",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 60,
+        "decision_ref": "decision:v1:9e9b8a5f0c4fecb2d8b865c4d28054ffd525e3ab3d79dabc9a770f179223e06c",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:2df19d8403a5e5cebb75877d904361b51bb4d03ec860cf35288bfbf1e583ab4e",
+        "ordinal": 2,
+        "outcome": "clear",
+        "packet_count": 30,
+        "policy_sha256": "d9ca7a06a1cadbf097d3e55d66f3b23cdef8d55fdb9d7184ea38030b0bf9a5e0",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 60,
+        "decision_ref": "decision:v1:c224bbb4f989b5a393204bf13c7f60ab95ffd4dc0b7a7de14b23646ac784b182",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:ac7ee100b57fc8c2e58d0925cc1e83946516d46415819edefcf11e228ba48a8a",
+        "ordinal": 4,
+        "outcome": "alert",
+        "packet_count": 90,
+        "policy_sha256": "d9ca7a06a1cadbf097d3e55d66f3b23cdef8d55fdb9d7184ea38030b0bf9a5e0",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 60,
+        "decision_ref": "decision:v1:8f381c8584593af59ab21580299e2053516f793671c7a022bb2a1f0b644a0f8f",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:333bd7013e5f1dc723a1d177996b113d24442404c1cd19369ce65224a9ea78a7",
+        "ordinal": 5,
+        "outcome": "alert",
+        "packet_count": 64,
+        "policy_sha256": "d9ca7a06a1cadbf097d3e55d66f3b23cdef8d55fdb9d7184ea38030b0bf9a5e0",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      },
+      {
+        "cutoff": 60,
+        "decision_ref": "decision:v1:331d3c6acbb55701151e9e8fbb70c29b6dae72e7a35b58f19df19ff5a55c35dd",
+        "decision_time": "2025-01-01T12:04:00Z",
+        "flow_ref": "flow:v1:1d0e4c5d1e1f74ef04d36aaef9bf6f786936ddbdb8615efef59ccf640f3478d2",
+        "ordinal": 6,
+        "outcome": "clear",
+        "packet_count": 11,
+        "policy_sha256": "d9ca7a06a1cadbf097d3e55d66f3b23cdef8d55fdb9d7184ea38030b0bf9a5e0",
+        "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+      }
+    ],
+    "challenger_alerts": 2,
+    "changed_flow_refs": [
+      "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e"
+    ],
+    "eligible_flows": 5,
+    "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d"
+  },
+  "schema": "netraids-reconstruction-fixture-receipt-v1",
+  "settings_sha256": "24352711f86a17c9e285a73603d2bd72c9e0d64741ea10332ec8b61cfc99b2a4",
+  "snapshots": {
+    "as_known_then": {
+      "as_of": "2025-01-01T12:00:24Z",
+      "coverage": [
+        {
+          "availability_time": "2025-01-01T12:00:21Z",
+          "end": "2025-01-01T12:00:20Z",
+          "source_id": "tap-demo",
+          "start": "2025-01-01T12:00:00Z",
+          "state": "observed"
+        }
+      ],
+      "flows": [
+        {
+          "availability_time": "2025-01-01T12:00:23Z",
+          "backward_bytes": 384,
+          "backward_packets": 3,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 35000,
+          "event_time": "2025-01-01T12:00:22Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:c11370cb59a4555cb961a3d3c1f1fba9e41f74d2a50dde00e7cdf1d8872e4a9a",
+          "forward_bytes": 768,
+          "forward_packets": 6,
+          "ordinal": 3,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.11",
+          "source_port": 50003
+        },
+        {
+          "availability_time": "2025-01-01T12:00:11Z",
+          "backward_bytes": 768,
+          "backward_packets": 6,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 90000,
+          "event_time": "2025-01-01T12:00:10Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e",
+          "forward_bytes": 5632,
+          "forward_packets": 44,
+          "ordinal": 1,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50001
+        }
+      ],
+      "schema": "netraids-reconstruction-v1",
+      "snapshot_ref": "snapshot:v1:487ae72787fa2ce9e047eb7afc66b7b832a7450b1e289b56413f9efb0527fbdd",
+      "workspace_id": "synthetic-examiner"
+    },
+    "complete_capture": {
+      "as_of": "2025-01-01T12:04:00Z",
+      "coverage": [
+        {
+          "availability_time": "2025-01-01T12:00:21Z",
+          "end": "2025-01-01T12:00:20Z",
+          "source_id": "tap-demo",
+          "start": "2025-01-01T12:00:00Z",
+          "state": "observed"
+        },
+        {
+          "availability_time": "2025-01-01T12:02:05Z",
+          "end": "2025-01-01T12:02:00Z",
+          "source_id": "tap-demo",
+          "start": "2025-01-01T12:01:00Z",
+          "state": "incomplete"
+        },
+        {
+          "availability_time": "2025-01-01T12:03:01Z",
+          "end": "2025-01-01T12:03:00Z",
+          "source_id": "tap-demo",
+          "start": "2025-01-01T12:02:30Z",
+          "state": "observed"
+        }
+      ],
+      "flows": [
+        {
+          "availability_time": "2025-01-01T12:03:21Z",
+          "backward_bytes": 512,
+          "backward_packets": 4,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 30000,
+          "event_time": "2025-01-01T12:03:20Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:1d0e4c5d1e1f74ef04d36aaef9bf6f786936ddbdb8615efef59ccf640f3478d2",
+          "forward_bytes": 896,
+          "forward_packets": 7,
+          "ordinal": 6,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50006
+        },
+        {
+          "availability_time": "2025-01-01T12:02:17Z",
+          "backward_bytes": 512,
+          "backward_packets": 4,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 75000,
+          "event_time": "2025-01-01T12:00:15Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:2df19d8403a5e5cebb75877d904361b51bb4d03ec860cf35288bfbf1e583ab4e",
+          "forward_bytes": 3328,
+          "forward_packets": 26,
+          "ordinal": 2,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50002
+        },
+        {
+          "availability_time": "2025-01-01T12:02:11Z",
+          "backward_bytes": 1024,
+          "backward_packets": 8,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 95000,
+          "event_time": "2025-01-01T12:02:10Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:333bd7013e5f1dc723a1d177996b113d24442404c1cd19369ce65224a9ea78a7",
+          "forward_bytes": 7168,
+          "forward_packets": 56,
+          "ordinal": 5,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50005
+        },
+        {
+          "availability_time": "2025-01-01T12:02:03Z",
+          "backward_bytes": 1792,
+          "backward_packets": 14,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 100000,
+          "event_time": "2025-01-01T12:02:01Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:ac7ee100b57fc8c2e58d0925cc1e83946516d46415819edefcf11e228ba48a8a",
+          "forward_bytes": 9728,
+          "forward_packets": 76,
+          "ordinal": 4,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50004
+        },
+        {
+          "availability_time": "2025-01-01T12:00:23Z",
+          "backward_bytes": 384,
+          "backward_packets": 3,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 35000,
+          "event_time": "2025-01-01T12:00:22Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:c11370cb59a4555cb961a3d3c1f1fba9e41f74d2a50dde00e7cdf1d8872e4a9a",
+          "forward_bytes": 768,
+          "forward_packets": 6,
+          "ordinal": 3,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.11",
+          "source_port": 50003
+        },
+        {
+          "availability_time": "2025-01-01T12:00:11Z",
+          "backward_bytes": 768,
+          "backward_packets": 6,
+          "destination_ip": "192.0.2.25",
+          "destination_port": 443,
+          "duration_us": 90000,
+          "event_time": "2025-01-01T12:00:10Z",
+          "extractor_sha256": "ab39556f215c62374ae3218c4f4664aa934444583c2d7f5165ab33caf6362a62",
+          "flow_ref": "flow:v1:cde6a4ab98acab5b888e3039c4c8785aa99c0090f0a5661c49281998ec7ae47e",
+          "forward_bytes": 5632,
+          "forward_packets": 44,
+          "ordinal": 1,
+          "protocol": 6,
+          "segment_sha256": "52b5eb14b1339fbc7d57bac9dd77c00942705f906d7fea87e58b3df079dfc763",
+          "source_id": "tap-demo",
+          "source_ip": "198.51.100.10",
+          "source_port": 50001
+        }
+      ],
+      "schema": "netraids-reconstruction-v1",
+      "snapshot_ref": "snapshot:v1:acae0db5daf64cc369f63a0fe7a3d54b04f8ad11bc05fd9c4b774329bc80e16d",
+      "workspace_id": "synthetic-examiner"
+    }
+  }
+}

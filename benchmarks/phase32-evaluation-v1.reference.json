@@ -1,0 +1,96 @@
+{
+  "admission_status": "pending",
+  "blockers": [
+    "no_admitted_independent_population",
+    "no_locked_calibration_nominee",
+    "recording_support_unverified"
+  ],
+  "calibration_lock_sha256": "574b65e2d5601305681287bb591133b0d23aa85a64391df144e7f0e6e7d56cfa",
+  "implementation_sha256": {
+    "candidate_models.py": "5fe61d705dc299adedbb00a7e42e16032514c57f669b3a0a378d13325a25a6ec",
+    "capture_group_intervals.py": "87d5ee885fd556dd15c1e2842e769b642bc99282b71cef91bc9055452ba0f838",
+    "development_policy_selection.py": "60b8d6d322ee9f40b61a515a53c32d04fb7c4223f5a37d4f653f0d4c4afb6799",
+    "heldout_evaluation.py": "0f547d4d91b3e3bb44a22cb60f767c686db2037a8d2ebe97a12ac4383009c6af",
+    "independent_admission.py": "aada3813205c3d9d1ca12079fccdd83f4923bb0866b91121d44a2d573ca86993",
+    "independent_confirmation.py": "6541318807cf3715d7121f42ad82bac54f47a17002a47a5319bd2f051e228b81",
+    "locked_independent_evaluation.py": "b0a47eefc5c3957f927ec9088ccf98f882223b56b1427ebca34acdc2f70d9a08",
+    "select_operating_points.py": "252f3dc2f7447a7964ff0e8ac8aa3d0df7b11f272d6184fb0952dd511d933aa6",
+    "serving_qualification.py": "bb00383bf510b9988d80998b4a860c443c1c11cce56200319c7b8e1ef7771562",
+    "train_candidates.py": "4ac873af24a59861ece8eb46a30ed386a4ca40938d6cb067b58306124d7b55b0",
+    "training_flow_contract.py": "32bda15d0e46934dc6b15f2bf027dfc3d51570c0a5b4c8bcdae3e02b624df433"
+  },
+  "inputs": {
+    "admission": {
+      "filename": "phase30-admission-v1.reference.json",
+      "sha256": "bae5d8e6c5ff203f13d122dfa0cf03afd7535171a06fef1cccd61681ad5e2c23"
+    },
+    "candidates": {
+      "filename": "model-candidates-v1.reference.json",
+      "sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196"
+    },
+    "contract": {
+      "filename": "shared-flow-contract-v1.json",
+      "sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d"
+    },
+    "protocol": {
+      "filename": "evaluation-protocol-v1.json",
+      "sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5"
+    },
+    "selection": {
+      "filename": "phase31-selection-v1.reference.json",
+      "sha256": "0c7b2c55a73e040307953cab719aa0bd3189a3ecd52d28c56eb94a041a398292"
+    }
+  },
+  "metrics": null,
+  "plan_sha256": "942be6e7ee9b4d5ec7594e9e7a63456392565318f253ca56c46d8f96eb6bf662",
+  "policy": null,
+  "population": {
+    "eligible_rows": null,
+    "matrix_sha256": null,
+    "rows_scored": 0
+  },
+  "qualification": {
+    "eligible": false,
+    "status": "inconclusive_before_scoring",
+    "uncertainty": null
+  },
+  "recording_confusion_counts": null,
+  "recording_support": {
+    "attack_bearing_groups": null,
+    "benign_bearing_groups": null,
+    "eligible_groups": null,
+    "minimum": {
+      "attack_bearing_groups": 5,
+      "benign_bearing_groups": 5,
+      "eligible_groups": 10
+    },
+    "sufficient": null
+  },
+  "registered_at": "2026-12-04T23:24:40+05:30",
+  "requirements": {
+    "max_benign_false_alert_rate": 0.001,
+    "minimum_attack_recall": 0.1,
+    "recording_bootstrap": {
+      "draws": 10000,
+      "interval": [
+        0.025,
+        0.975
+      ],
+      "minimum_attack_bearing_groups": 5,
+      "minimum_benign_bearing_groups": 5,
+      "minimum_groups": 10,
+      "minimum_valid_draw_share": 0.95,
+      "seed": 409,
+      "sparse_policy": "Metrics with zero class support are unavailable. A degenerate interval or insufficient independent group support yields descriptive results only.",
+      "unit": "Original independently recorded capture group within each testbed. Preserve one-class groups and use identical resampled groups for candidate and comparator."
+    }
+  },
+  "reviewed_admission_sha256": null,
+  "runtime": null,
+  "schema_version": 1,
+  "scored_values_sha256": null,
+  "source_sha256": null,
+  "status": "inconclusive_before_scoring",
+  "testbed_id": "trust-lab-v0",
+  "version": "netraids-phase32-locked-evaluation-v1"
+}

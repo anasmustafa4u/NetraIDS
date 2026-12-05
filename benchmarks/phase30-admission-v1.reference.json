@@ -1,0 +1,557 @@
+{
+  "admitted_sources": 0,
+  "candidates": [
+    {
+      "admission_status": "pending",
+      "blockers": [
+        "feature_parity_unverified",
+        "label_definition_unverified",
+        "recording_lineage_unverified",
+        "independence_unverified",
+        "exact_source_fingerprints_unverified",
+        "recording_group_support_unverified",
+        "review_pending"
+      ],
+      "feature_parity": {
+        "evidence": "The paper describes CICFlowMeter 4.0 and directional packet and byte counts. Confirm the duration unit, direction assignment, TCP/UDP transport payload totals, and protocol eligibility on paired records. The paper reports replacement of nonfinite values with zero. Obtain original values or missingness flags before validating observed zeros and recomputing rates.",
+        "status": "unverified"
+      },
+      "files": [
+        {
+          "evidence": "The DOI archive lists the exact container size and MD5. The archive and member bytes were not verified.",
+          "name": "dataset.zip",
+          "publisher_md5": "cf044b9d34170114c5010034f0c85329",
+          "sha256": null,
+          "size_bytes": 673549003,
+          "verification": "unverified"
+        }
+      ],
+      "group_support": {
+        "attack_bearing_groups": null,
+        "benign_bearing_groups": null,
+        "eligible_groups": null,
+        "minimum": {
+          "attack_bearing_groups": 5,
+          "benign_bearing_groups": 5,
+          "eligible_groups": 10
+        },
+        "sufficient": null
+      },
+      "id": "trust-lab-v0",
+      "independence": {
+        "evidence": "The published UPCT testbed family has no match in the known development or historical evaluation families. Exact file and native-record comparisons await the versioned source manifest and recording crosswalk.",
+        "status": "unverified"
+      },
+      "label_definition": {
+        "evidence": "The publisher describes one benign export and fifteen single-family attack exports labeled by recorded session. The release-to-session and eligible-row label mappings remain unverified.",
+        "status": "unverified"
+      },
+      "name": "TRUST Lab",
+      "next_step": "Ask the UPCT data custodians for the DOI release manifest, exact byte counts and hashes, class-export-to-recording crosswalk, independently recorded benign sessions, and an authorized measurement-parity sample with missingness preserved.",
+      "overlap_checks": {
+        "file_sha256": {
+          "matches": [],
+          "status": "unverified"
+        },
+        "recording_families": {
+          "matches": [],
+          "status": "no_known_overlap"
+        },
+        "recording_groups": {
+          "matches": [],
+          "status": "unverified"
+        }
+      },
+      "protocol_role": "registered_primary",
+      "recording_families": [
+        "upct-trust-lab"
+      ],
+      "recording_groups": null,
+      "recording_lineage": {
+        "evidence": "Published class files and parts of a split Benign archive do not establish independently recorded acquisition groups. A source crosswalk and eligible class counts for each original recording are unavailable.",
+        "status": "unverified"
+      },
+      "references": [
+        "https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US",
+        "https://repositorio.upct.es/server/api/core/bundles/4eb4a822-97fa-433b-886e-5448b372b2c0/bitstreams?size=100",
+        "https://www.frontiersin.org/journals/computer-science/articles/10.3389/fcomp.2026.1803271/full",
+        "https://github.com/trustlabupct/trustlab_dataset"
+      ],
+      "reuse": {
+        "evidence": "The UPCT institutional record specifies CC BY 4.0. Preserve the dataset and article attribution with derived artifacts.",
+        "status": "verified"
+      },
+      "review": {
+        "decision": "pending",
+        "reason": "The registered primary lacks verified release-file SHA-256s, feature parity, and original class-bearing groups.",
+        "reviewer": "Codex independent source review"
+      },
+      "version": "0 (DOI 10.82432/10317/21203)"
+    },
+    {
+      "admission_status": "pending",
+      "blockers": [
+        "feature_parity_unverified",
+        "recording_lineage_unverified",
+        "independence_unverified",
+        "recording_group_support_unverified",
+        "not_protocol_primary",
+        "review_pending"
+      ],
+      "feature_parity": {
+        "evidence": "The verified CSV header has flow_duration, directional packet and payload totals, and a payload rate. It has no explicit protocol field for TCP/UDP eligibility. Duration units, direction, transport payload and missingness parity require a source crosswalk and paired validation.",
+        "status": "unverified"
+      },
+      "files": [
+        {
+          "evidence": "The downloaded version-specific ZIP matched the publisher byte count and MD5. SHA-256 was computed locally.",
+          "name": "ALLFLOWMETER_HIKARI2021.csv.zip",
+          "publisher_md5": "d7d9e277fe4a66cb00764d7f91a810dd",
+          "sha256": "ba09d35269566fd2f269871043b24e7d8e372bc4a47e9c2027729e5ff2e660e0",
+          "size_bytes": 68403081,
+          "verification": "verified"
+        },
+        {
+          "evidence": "The exact named CSV member was streamed through SHA-256 from the verified publisher ZIP.",
+          "name": "ALLFLOWMETER_HIKARI2021.csv",
+          "sha256": "fddcf2a9fe496ed5a2306df4586f7029e2d4150b0fe7ad70337d5d63e61c645f",
+          "size_bytes": 302425555,
+          "verification": "verified"
+        }
+      ],
+      "group_support": {
+        "attack_bearing_groups": null,
+        "benign_bearing_groups": null,
+        "eligible_groups": null,
+        "minimum": {
+          "attack_bearing_groups": 5,
+          "benign_bearing_groups": 5,
+          "eligible_groups": 10
+        },
+        "sufficient": null
+      },
+      "id": "hikari-2021-v1.3.5",
+      "independence": {
+        "evidence": "The documented Keio family and the verified archive and CSV hashes have no matches in the pinned overlap catalogue. Original-session and native-record disjointness remain unverified pending the publisher crosswalk.",
+        "status": "unverified"
+      },
+      "label_definition": {
+        "evidence": "The verified CSV's traffic_category and Label counts match the original paper. Treat Background as unknown ground truth. These source counts precede qualification and cannot establish recording support.",
+        "status": "verified",
+        "verified_csv_totals": {
+          "by_label_and_category": [
+            {
+              "binary_label": 0,
+              "category": "Background",
+              "rows": 170151
+            },
+            {
+              "binary_label": 0,
+              "category": "Benign",
+              "rows": 347431
+            },
+            {
+              "binary_label": 1,
+              "category": "Bruteforce",
+              "rows": 5884
+            },
+            {
+              "binary_label": 1,
+              "category": "Bruteforce-XML",
+              "rows": 5145
+            },
+            {
+              "binary_label": 1,
+              "category": "Probing",
+              "rows": 23388
+            },
+            {
+              "binary_label": 1,
+              "category": "XMRIGCC CryptoMiner",
+              "rows": 3279
+            }
+          ],
+          "rows": 555278
+        }
+      },
+      "name": "HIKARI-2021",
+      "next_step": "Ask the deposit authors for a versioned flow-to-session and label crosswalk, protocol annotation, and authorized paired flow measurements. Register any alternate testbed before accessing independent scores.",
+      "overlap_checks": {
+        "file_sha256": {
+          "matches": [],
+          "status": "no_known_overlap"
+        },
+        "recording_families": {
+          "matches": [],
+          "status": "no_known_overlap"
+        },
+        "recording_groups": {
+          "matches": [],
+          "status": "unverified"
+        }
+      },
+      "protocol_role": "unregistered",
+      "recording_families": [
+        "keio-hikari-2021"
+      ],
+      "recording_groups": null,
+      "recording_lineage": {
+        "evidence": "The paper describes nonconsecutive capture sessions. The verified CSV contains a Zeek connection UID but no timestamp or recording group field. An export-row-to-session map and verified eligible class counts by independent group are unavailable.",
+        "status": "unverified"
+      },
+      "references": [
+        "https://zenodo.org/api/records/5199540",
+        "https://api.datacite.org/dois/10.5281/zenodo.5199540",
+        "https://www.mdpi.com/2076-3417/11/17/7868"
+      ],
+      "reuse": {
+        "evidence": "Zenodo and DataCite list the exact DOI as open access with CC BY 4.0. Preserve version and author attribution.",
+        "status": "verified"
+      },
+      "review": {
+        "decision": "pending",
+        "reason": "The verified files lack original session IDs and a protocol field. Keep this alternate sealed pending an authorized crosswalk, parity work and protocol registration.",
+        "reviewer": "Codex independent source review"
+      },
+      "version": "1.3.5 (DOI 10.5281/zenodo.5199540)"
+    },
+    {
+      "admission_status": "excluded",
+      "blockers": [
+        "feature_parity_incompatible",
+        "label_definition_unverified",
+        "recording_lineage_unverified",
+        "independence_unverified",
+        "exact_source_fingerprints_unverified",
+        "recording_group_support_unverified",
+        "not_protocol_primary",
+        "review_excluded"
+      ],
+      "feature_parity": {
+        "evidence": "The labeled text flow layout has duration, aggregate packet and byte counts, and source bytes. It lacks verified directional packet and TCP/UDP payload totals for the shared contract. The publisher withholds the complete mixed-traffic packet captures for privacy.",
+        "status": "incompatible"
+      },
+      "files": [
+        {
+          "evidence": "Publisher scenario 42 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110810.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 43 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110811.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 44 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110812.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 45 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110815.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 46 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110815-2.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 47 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110816.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 48 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110816-2.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 49 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110816-3.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 50 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110817.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 51 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110818.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 52 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110818-2.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 53 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110819.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        },
+        {
+          "evidence": "Publisher scenario 54 directory lists this export. The listing size is rounded and no digest was verified.",
+          "name": "capture20110815-3.binetflow",
+          "sha256": null,
+          "size_bytes": null,
+          "verification": "unverified"
+        }
+      ],
+      "group_support": {
+        "attack_bearing_groups": null,
+        "benign_bearing_groups": null,
+        "eligible_groups": null,
+        "minimum": {
+          "attack_bearing_groups": 5,
+          "benign_bearing_groups": 5,
+          "eligible_groups": 10
+        },
+        "sufficient": null
+      },
+      "id": "ctu13-bidirectional",
+      "independence": {
+        "evidence": "The published CTU testbed lineage is distinct from the known development and historical evaluation families. There is no completed exact-file and native-record crosswalk for the proposed population.",
+        "status": "unverified"
+      },
+      "label_definition": {
+        "evidence": "Published manual categories distinguish Normal, Background, Botnet and command-and-control. Use Normal and verified botnet traffic for binary metrics and set Background aside. Eligible counts under a compatible feature contract remain unverified.",
+        "status": "unverified"
+      },
+      "name": "CTU-13",
+      "next_step": "Ask CTU for approved payload-compatible labeled flow extracts, exact source hashes and a session/campaign crosswalk. The existing Argus measurements could support a separately registered common-feature study.",
+      "overlap_checks": {
+        "file_sha256": {
+          "matches": [],
+          "status": "unverified"
+        },
+        "recording_families": {
+          "matches": [],
+          "status": "no_known_overlap"
+        },
+        "recording_groups": {
+          "matches": [],
+          "status": "unverified"
+        }
+      },
+      "protocol_role": "unregistered",
+      "recording_families": [
+        "ctu-13"
+      ],
+      "recording_groups": null,
+      "recording_lineage": {
+        "evidence": "The publisher lists thirteen 2011 capture scenarios. The roster does not establish which scenarios share a campaign or the support remaining after compatible feature and label checks.",
+        "status": "unverified"
+      },
+      "references": [
+        "https://www.stratosphereips.org/datasets-ctu13",
+        "https://www.stratosphereips.org/datasets-overview",
+        "https://mcfp.felk.cvut.cz/publicDatasets/CTU-13-Dataset/"
+      ],
+      "reuse": {
+        "evidence": "The CTU-13 archive README links CC BY 2.0. The lab requests citation of the original CTU-13 study.",
+        "status": "verified"
+      },
+      "review": {
+        "decision": "excluded",
+        "reason": "The publicly documented bidirectional Argus text format is insufficient for the registered shared feature contract.",
+        "reviewer": "Codex independent CTU source review"
+      },
+      "version": "Publisher's 2011 scenarios, bidirectional Argus text exports"
+    },
+    {
+      "admission_status": "excluded",
+      "blockers": [
+        "feature_parity_unverified",
+        "recording_lineage_unverified",
+        "independence_incompatible",
+        "file_sha256_overlap",
+        "recording_families_overlap",
+        "recording_group_support_unverified",
+        "not_protocol_primary",
+        "review_excluded"
+      ],
+      "feature_parity": {
+        "evidence": "The report identifies CICFlowMeter bidirectional statistical features. The historical detector used the RC1 contract. No independent paired check established equivalence to the current seven-feature contract.",
+        "status": "unverified"
+      },
+      "files": [
+        {
+          "evidence": "Exact publisher bytes were verified and pinned in benchmarks/independent-release-v1.json during RC1.",
+          "name": "ASEADOS_SDN_IoT.csv",
+          "sha256": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d",
+          "size_bytes": 242144496,
+          "verification": "verified"
+        }
+      ],
+      "group_support": {
+        "attack_bearing_groups": null,
+        "benign_bearing_groups": null,
+        "eligible_groups": null,
+        "minimum": {
+          "attack_bearing_groups": 5,
+          "benign_bearing_groups": 5,
+          "eligible_groups": 10
+        },
+        "sufficient": null
+      },
+      "id": "aseados-sdn-iot-publisher-2025-10-15",
+      "independence": {
+        "evidence": "The exact file and recording family were previously evaluated in RC1 and Phase 13. Treat all representations from this lineage as previously exposed when screening.",
+        "status": "incompatible"
+      },
+      "label_definition": {
+        "evidence": "The publisher describes labeled Benign, DoS, DDoS, Bot and Probe rows. The pinned RC1 manifest records the exact raw-to-canonical label mapping and counts for this merged export.",
+        "status": "verified"
+      },
+      "name": "ASEADOS-SDN-IoT",
+      "next_step": "Retain the pinned CSV for regression and use a newly reserved testbed for any prospective confirmation.",
+      "overlap_checks": {
+        "file_sha256": {
+          "matches": [
+            {
+              "candidate_file": "ASEADOS_SDN_IoT.csv",
+              "known_file": "ASEADOS_SDN_IoT.csv",
+              "sha256": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d"
+            }
+          ],
+          "status": "overlap"
+        },
+        "recording_families": {
+          "matches": [
+            "aseados-sdn-iot"
+          ],
+          "status": "overlap"
+        },
+        "recording_groups": {
+          "matches": [],
+          "status": "unverified"
+        }
+      },
+      "protocol_role": "unregistered",
+      "recording_families": [
+        "aseados-sdn-iot"
+      ],
+      "recording_groups": null,
+      "recording_lineage": {
+        "evidence": "The publisher combines original captures into one CSV. The pinned export lacks original recording identifiers.",
+        "status": "unverified"
+      },
+      "references": [
+        "https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt"
+      ],
+      "reuse": {
+        "evidence": "The publisher README identifies CC BY 4.0 and permits cited non-commercial research reuse. The audit uses the existing project fingerprint only.",
+        "status": "verified"
+      },
+      "review": {
+        "decision": "excluded",
+        "reason": "The frozen byte overlap and prior evaluation exclude the population from fresh confirmation.",
+        "reviewer": "Codex independent source review"
+      },
+      "version": "Publisher merged CSV pinned by RC1"
+    }
+  ],
+  "feature_columns": [
+    "flow_duration_us",
+    "forward_packets",
+    "backward_packets",
+    "forward_payload_bytes",
+    "backward_payload_bytes",
+    "packets_per_second",
+    "payload_bytes_per_second"
+  ],
+  "known_data": {
+    "file_sha256": {
+      "ASEADOS_SDN_IoT.csv": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d",
+      "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": "1f779b4f0d78f9225554c4de53b5a2c07912b60dcd136ee4c5c1d0d2496b7cc4",
+      "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": "7e2ddaa80a5849ba629463296b6128436c161b4a32e8034bb5beae06b0c45e08",
+      "Friday-WorkingHours-Morning.pcap_ISCX.csv": "c061cd98f39d8054aeaed6244a5129a20b3985983d0d022b860ae8aa07fe8d21",
+      "Monday-WorkingHours.pcap_ISCX.csv": "96f26aea87d513073769b48ce204c2921791149e1c6225f7db65a3fed7973820",
+      "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv": "b0534c5d7d8b41e03df71c6966c995d116a8ed28e61f377c8b14cdf5d28f4edf",
+      "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": "d74238e054023c8bd4d8056650463cadb25c100fb0e26ebd4272c07b5c022c4b",
+      "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": "e3deaff483d18b53b100a441dff9b8919416df8876b4edcc0f0d1e4bf48397d0",
+      "Tuesday-WorkingHours.pcap_ISCX.csv": "ae9c88e10c41a8eb1ff454ae98bc513454925097d0b0b57180f94e79de445815",
+      "Wednesday-workingHours.pcap_ISCX.csv": "ed538e85b84181e8897dedb3d37d365982f44b27eccd67c477581a8b65f3d170",
+      "calibration.csv": "b4676e25af986b7b031b39481b54e6332baae4f2eb8a05332cd64192562334bf",
+      "cicids2017_sample_ids2017.csv.gz": "4897799f7642e2fb4dec5b0bab1fbdd7e579c145b08c9763c8a4c6f389104303",
+      "development_test.csv": "52ba15d1361c739cceb8125c739a1d4cf3786b94c926b7caf6eff3242da0d5cc",
+      "train.csv": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67",
+      "udplag_sample.csv.gz": "ca078fea77a7214f4d77d5185929c71731219f3028c7368c9a83be040debdb72"
+    },
+    "recording_families": [
+      "aseados-sdn-iot",
+      "cic-ddos2019",
+      "cic-ids2017",
+      "cse-cic-ids2018",
+      "unsw-nb15"
+    ],
+    "recording_groups": [
+      "cic-ids2017/2017-07-03",
+      "cic-ids2017/2017-07-04",
+      "cic-ids2017/2017-07-05",
+      "cic-ids2017/2017-07-06",
+      "cic-ids2017/2017-07-07",
+      "cse-cic-ids2018/2018-03-01"
+    ]
+  },
+  "manifest_sha256": "3fd4bf0a370468c639e77fa97809a15f50f0b11f7499117a010d43a2e960f09f",
+  "reference_inputs": {
+    "dataset_inventory": {
+      "path": "benchmarks/dataset-inventory-v1.json",
+      "sha256": "15c82c7675054ae03311c02ba1608a4350cdd08323131161a8fef90f585f769a"
+    },
+    "development_corpus": {
+      "path": "benchmarks/training-corpus-v1.reference.json",
+      "sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a"
+    },
+    "development_sample": {
+      "path": "benchmarks/cicids2017-v1.json",
+      "sha256": "a9f703ce28fe067518e232d8f31f8e889ad55775370b71fb5b793e2137d06262"
+    },
+    "feature_contract": {
+      "path": "benchmarks/shared-flow-contract-v1.json",
+      "sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d"
+    },
+    "historical_regression": {
+      "path": "benchmarks/independent-release-v1.json",
+      "sha256": "83f4c63335fc08970fdbf2dd5f1aa495f5ede59bf0579d8285fff6d95e9299d7"
+    },
+    "protocol": {
+      "path": "benchmarks/evaluation-protocol-v1.json",
+      "sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5"
+    }
+  },
+  "registered_primary": "trust-lab-v0",
+  "reviewed_on": "2026-12-04",
+  "rows_scored": 0,
+  "schema_version": 1,
+  "status": "inconclusive_before_scoring",
+  "version": "netraids-phase30-admission-v1"
+}

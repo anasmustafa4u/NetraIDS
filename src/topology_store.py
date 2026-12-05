@@ -1,10 +1,11 @@
 """Read directed address pairs and their contributing recorded flows."""
 
 import json
-import sqlite3
 from collections import Counter
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 
+from .evidence_query_index import QUERY_STATS
+from .evidence_read import open_evidence
 from .evidence_store import _SIGNAL_BITS
 from .replay_store import _SECONDS_PER_MINUTE, _format_time
 from .traffic_features import _MISSING_IDENTIFIERS
@@ -37,8 +38,8 @@ def _observed_text(value):
 
 
 @contextmanager
-def _read_topology(path):
-    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db, db:
+def _read_topology(path, cancelled=None):
+    with open_evidence(path, cancelled) as db, db:
         db.create_function("observed_text", 1, _observed_text, deterministic=True)
         db.execute("BEGIN")
         tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
@@ -70,6 +71,8 @@ def _scope_query(kind, ref, signal):
 
 
 def _capture_untimed(db, tables):
+    if QUERY_STATS in tables:
+        return db.execute(f"SELECT untimed_flow_count FROM {QUERY_STATS}").fetchone()[0]
     if "replay_members" in tables:
         return db.execute("SELECT (SELECT COUNT(*) FROM flows) - (SELECT COUNT(*) FROM replay_members)").fetchone()[0]
     return db.execute(f"SELECT COUNT(*) FROM flows AS f WHERE {_NO_TIMESTAMP}").fetchone()[0]
@@ -111,8 +114,8 @@ def _pair_counts(db, kind, ref, signal, *, replay_indexed, capture_untimed):
     return coverage, pairs
 
 
-def read_topology(path, kind, ref, *, signal, limit, offset):
-    with _read_topology(path) as (db, tables):
+def read_topology(path, kind, ref, *, signal, limit, offset, cancelled=None):
+    with _read_topology(path, cancelled) as (db, tables):
         _scope_info(db, tables, kind, ref)
         coverage, pairs = _pair_counts(
             db, kind, ref, signal, replay_indexed="replay_members" in tables, capture_untimed=_capture_untimed(db, tables),
@@ -126,8 +129,8 @@ def read_topology(path, kind, ref, *, signal, limit, offset):
     }
 
 
-def read_topology_flows(path, kind, ref, *, source, destination, signal, limit, offset):
-    with _read_topology(path) as (db, tables):
+def read_topology_flows(path, kind, ref, *, source, destination, signal, limit, offset, cancelled=None):
+    with _read_topology(path, cancelled) as (db, tables):
         _scope_info(db, tables, kind, ref)
         relation, params = _scope_query(kind, ref, signal)
         relation += f" AND {_SOURCE} = ? AND {_DESTINATION} = ?"
@@ -141,8 +144,8 @@ def read_topology_flows(path, kind, ref, *, source, destination, signal, limit, 
         }
 
 
-def compare_topology_windows(path, *, left_window, right_window, left_signal, right_signal, limit, offset):
-    with _read_topology(path) as (db, tables):
+def compare_topology_windows(path, *, left_window, right_window, left_signal, right_signal, limit, offset, cancelled=None):
+    with _read_topology(path, cancelled) as (db, tables):
         windows = {
             side: {"window": _scope_info(db, tables, "window", index), "signal": signal}
             for side, index, signal in (("left", left_window, left_signal), ("right", right_window, right_signal))

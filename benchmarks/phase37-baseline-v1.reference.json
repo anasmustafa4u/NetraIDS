@@ -1,0 +1,212 @@
+{
+  "analysis": {
+    "p50_ms": 776.511,
+    "p95_ms": 827.9,
+    "samples_ms": [
+      776.511,
+      811.934,
+      827.9,
+      800.488,
+      764.34,
+      773.733
+    ]
+  },
+  "browser": {
+    "environment": {
+      "architecture": "arm64",
+      "cpu": "Apple M4",
+      "js_version": "15.9.128.52",
+      "mode": "headless",
+      "node_version": "v22.15.1",
+      "os_release": "25.5.0",
+      "platform": "darwin",
+      "product": "Chrome/159.0.8154.58",
+      "protocol_version": "1.3",
+      "viewport": {
+        "device_pixel_ratio": 1,
+        "height": 900,
+        "reduced_motion": false,
+        "width": 1440
+      }
+    },
+    "met_seek_budget": true,
+    "replay_seek": {
+      "max_ms": 49.8,
+      "method": "Native ArrowLeft/ArrowRight keydown to synchronized timestamp, flow count and first flow plus two RAF callbacks",
+      "p50_ms": 48.9,
+      "p95_ms": 49.5,
+      "samples": 20,
+      "warmup_seeks": 4
+    }
+  },
+  "environment": {
+    "machine": "arm64",
+    "python": "3.13.3",
+    "release": "26.5",
+    "system": "Darwin",
+    "uvicorn": "0.54.0"
+  },
+  "evidence_page": {
+    "p50_ms": 7.09,
+    "p95_ms": 7.515,
+    "samples_ms": [
+      6.864,
+      6.894,
+      6.748,
+      6.793,
+      6.721,
+      6.987,
+      6.973,
+      7.09,
+      6.944,
+      7.142,
+      7.331,
+      7.298,
+      7.515,
+      7.36,
+      7.026,
+      7.131,
+      7.649,
+      7.152,
+      7.234,
+      7.109
+    ]
+  },
+  "frontend_build": {
+    "assets": {
+      "EvaluationReview-BLAVvAtf.css": {
+        "bytes": 2589,
+        "gzip_bytes": 931,
+        "sha256": "afd309c5731fdf62356e8bc9c97ad2d17178d51d8bd158a515bb47bfc81895a1"
+      },
+      "EvaluationReview-DhgJgxW_.js": {
+        "bytes": 8192,
+        "gzip_bytes": 2736,
+        "sha256": "b066e0efe3144ec9fb45018418ce1bb53b872f12fd4f04cb516110c5c390647d"
+      },
+      "ThroughputChart-B9URNH7e.js": {
+        "bytes": 353855,
+        "gzip_bytes": 101325,
+        "sha256": "76edd0554c028e048ea604aa477b34fd45defbac392c44100a3a35f204a0391e"
+      },
+      "index-B1d3Zpe9.js": {
+        "bytes": 498570,
+        "gzip_bytes": 142200,
+        "sha256": "4288c8d6289119a02b453d366552a530ece83e1c6dc890908414ef173699caf4"
+      },
+      "index-m_Qw5dhK.css": {
+        "bytes": 107205,
+        "gzip_bytes": 20164,
+        "sha256": "72021a4848102d85dd9d15c39ec45db2e7fd8bc43d4aa5b16cfdd535ba0821a6"
+      }
+    },
+    "duration_ms": 668.199,
+    "lockfile_sha256": "870de78397a113872b4fedaf5f7a781a78afd6cee70bfefc224653243ef12470",
+    "vite": "8.3.4"
+  },
+  "frozen_source_inventory": {
+    "frontend": {
+      "files": 39,
+      "nonblank_lines": 7868
+    },
+    "python": {
+      "files": 82,
+      "nonblank_lines": 16493
+    }
+  },
+  "model_sha256": {
+    "isolation_forest.joblib": "0ee8a190502cf6eda6d7eefcaf844882db0e596e3e0ee1a977230c2fe0cef8c3",
+    "random_forest.joblib": "6ae6f373c4ab1f8abcfda08562dbbb3c18d9262ec558775ffde13ee45a132caa"
+  },
+  "phase36_reproduction": {
+    "archive_sha256": "5294dee0f2fa6f6f96dd9cc8d33050827ee7f6483909b50e6e1f44d408831321",
+    "capture_rows": 8,
+    "case_evidence_matches": true,
+    "case_redaction_verified": true,
+    "incidents": 5,
+    "reference_case_manifest_sha256": "cb8ee8d5fde3c581b8b6fca05a91c14d13883b1eeae8a6bf5e34d122d8d069b8",
+    "replay_windows": 3,
+    "reproduced_case_archive_sha256": "66f4644d3dca810d08bc4d4021eaf01c5028e5cfd1c3f945e07a92715ccf098f",
+    "reproduced_case_manifest_sha256": "caf7d2836eaeebc5dcd54762e542c294a93efaa37174cb6f130d6e039be08992",
+    "reproduced_exhibits_sha256": {
+      "phase23_figure.tex": "a2ad7370c13783b4292476709f44cb7601612c8ff5b0bf0e9372f304e846d071",
+      "phase23_results.tex": "313de960af6b7114c72ea69c457ac4f6536fe89a0495ca3773eb008326adfe9e",
+      "phase31_results.tex": "8bdf8a6900a06b02bc644b9fcfb7953178253ca8e6352fcfa749df8b4651b5c9",
+      "phase36_workflow.tex": "7a3dadbe6fff12a3d3c18dd27c164ddb165706827b08477452c6a98196d88acc",
+      "rc1_results.tex": "0e8fd3b16b3aca73d26cd9101f472e86c29d9ebf63ef37561fac4f2c547bc148",
+      "systems_evidence.tex": "a297e99081a9a385e4a76fdd8bd221f8aa12d21cf50a94a2c1d8a16a796d9802"
+    },
+    "runtime_packages": {
+      "annotated-doc": "0.0.5",
+      "annotated-types": "0.8.0",
+      "anyio": "4.16.0",
+      "certifi": "2026.10.23",
+      "charset-normalizer": "3.4.7",
+      "cicflowmeter": "0.5.0",
+      "click": "8.5.0",
+      "cloudpickle": "3.1.2",
+      "fastapi": "0.162.0",
+      "h11": "0.16.0",
+      "idna": "3.20",
+      "joblib": "1.6.0",
+      "narwhals": "2.28.0",
+      "numpy": "2.5.0",
+      "opentelemetry-api": "1.45.2",
+      "pandas": "3.1.1",
+      "pydantic": "2.14.2",
+      "pydantic-core": "2.50.2",
+      "python-dateutil": "2.9.0.post0",
+      "python-multipart": "0.0.33",
+      "requests": "2.34.2",
+      "scapy": "2.8.0",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "six": "1.17.0",
+      "starlette": "1.10.0",
+      "threadpoolctl": "3.7.0",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.5",
+      "urllib3": "2.8.0",
+      "uvicorn": "0.54.0"
+    },
+    "schema": "netraids-phase36-clean-review-v1",
+    "served_frontend_sha256": {
+      "assets/EvaluationReview-BLAVvAtf.css": "afd309c5731fdf62356e8bc9c97ad2d17178d51d8bd158a515bb47bfc81895a1",
+      "assets/EvaluationReview-DhgJgxW_.js": "b066e0efe3144ec9fb45018418ce1bb53b872f12fd4f04cb516110c5c390647d",
+      "assets/ThroughputChart-B9URNH7e.js": "76edd0554c028e048ea604aa477b34fd45defbac392c44100a3a35f204a0391e",
+      "assets/index-B1d3Zpe9.js": "4288c8d6289119a02b453d366552a530ece83e1c6dc890908414ef173699caf4",
+      "assets/index-m_Qw5dhK.css": "72021a4848102d85dd9d15c39ec45db2e7fd8bc43d4aa5b16cfdd535ba0821a6",
+      "index.html": "8d6fb6dc15cef29a4bae70ccc46ece523a9e65332634e1001b25bc0b0d4de2d2"
+    },
+    "source_tree_sha256": "cb06db571c1a1dda2cdd500a01b6286e196eb9b79d4ef45d2235a0dcf0629e5e"
+  },
+  "protocol_sha256": "df3d4ad5e9326f92bbcbafa2d39f8666727ba16f4b7a9f9b5a0f44c769d20c05",
+  "replay_window": {
+    "p50_ms": 2.226,
+    "p95_ms": 2.386,
+    "samples_ms": [
+      2.325,
+      2.285,
+      2.226,
+      2.199,
+      2.147,
+      2.2,
+      2.315,
+      2.158,
+      2.284,
+      2.169,
+      2.297,
+      2.46,
+      2.386,
+      2.252,
+      2.276,
+      2.204,
+      2.32,
+      2.17,
+      2.12,
+      2.13
+    ]
+  },
+  "schema": "netraids-phase37-baseline-receipt-v1",
+  "workload_sha256": "74a08801c42c09a02628a3c87048802b99dbe47799d2ee6da62862f43c7956fa"
+}

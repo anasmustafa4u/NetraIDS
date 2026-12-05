@@ -1,5 +1,6 @@
 """Bounded, owner-scoped execution for locally submitted capture analyses."""
 
+from bisect import bisect_left
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -18,7 +19,9 @@ import time
 from typing import Callable
 from uuid import uuid4
 
-from src.analysis_job_store import DurableAnalysisStore
+from src.analysis_job_store import DurableAnalysisStore, _sync_directory, _sync_file
+from src.evidence_revision_schema import MAX_RESULT_BYTES as MAX_REVISION_RESULT_BYTES, MAX_REVISION_SEGMENTS, utc_nanoseconds
+from src.evidence_revisions import RevisionDataError, ingest_revision, segment_path
 
 if os.name == "posix":
     import fcntl
@@ -35,6 +38,7 @@ RESULT_SUFFIXES = {".csv", ".sqlite3"}
 _WORKER_PREFIX = "worker-"
 _WORKER_DIRECTORY = re.compile(r"worker-([0-9]+)-(locked\.)?[a-zA-Z0-9_-]+")
 _STAGING_PREFIX = ".worker-starting-"
+_QUEUE_DELAY_BOUNDS = (0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60)
 
 
 class JobError(Exception):
@@ -73,6 +77,10 @@ class _Job:
     feed_digest: str | None = None
     submission_id: str | None = None
     submission_source: str | None = None
+    revision: dict | None = None
+    revision_progress: dict | None = None
+    revision_lease: str | None = None
+    revision_segment_upload: Path | None = None
 
     @property
     def upload_path(self):
@@ -196,6 +204,8 @@ class AnalysisJobManager:
         self._outcomes = Counter()
         self._duration_seconds_count = 0
         self._duration_seconds_sum = 0.0
+        self._queue_delay = [0] * (len(_QUEUE_DELAY_BOUNDS) + 1)
+        self._queue_delay_sum = 0.0
         self._closed = False
         self._shutdown_complete = False
         self._storage_failed = False
@@ -229,6 +239,8 @@ class AnalysisJobManager:
             )
         }
         record["feed_snapshots"] = sorted(job.feed_snapshots)
+        if job.revision is not None:
+            record.update(revision=job.revision, revision_progress=job.revision_progress, revision_lease=job.revision_lease)
         try:
             self._store.save(job.directory, record)
         except OSError as exc:
@@ -275,6 +287,9 @@ class AnalysisJobManager:
                 self._set_state(job, "failed", result=None, error="The saved analysis evidence is incomplete.")
             elif job.state == "canceling":
                 self._set_state(job, "canceled")
+            elif job.revision is not None and job.state in {"uploading", "queued", "running"}:
+                self._recover_revision(job)
+                continue
             elif job.state in {"uploading", "queued", "running"} and committed.is_file():
                 size = committed.stat().st_size
                 if 0 < size <= self.max_upload_bytes and self._purge_durable(job, keep=(committed.name,)):
@@ -288,8 +303,29 @@ class AnalysisJobManager:
                 self._set_state(job, "failed", error="The capture upload was incomplete. Submit the capture again.")
             self._purge_durable(job)
 
+    def _recover_revision(self, job):
+        files = {path.name for path in self._received_segments(job).values()}
+        if job.upload_complete:
+            files.update(f"{job.id}{suffix}" for suffix in RESULT_SUFFIXES)
+            files.add(f"{job.id}.sqlite3-journal")
+        if not self._purge_durable(job, keep=files):
+            self._set_state(job, "failed", error="The staged revision could not be recovered.", revision_lease=None)
+            return
+        if job.upload_complete and len(self._received_segments(job)) < len(job.revision["segments"]):
+            self._set_state(job, "failed", error="A committed revision segment is missing.", revision_lease=None)
+            self._purge_durable(job)
+            return
+        if job.upload_complete:
+            self._set_state(job, "queued", "recovering_revision", revision_lease=None)
+            self._pending[job.id] = job
+        else:
+            self._update(job, upload_bytes_received=sum(path.stat().st_size for path in self._received_segments(job).values()))
+
     def _sign(self, nonce: str) -> str:
         return hmac.digest(self._secret, nonce.encode("ascii"), "sha256").hex()
+
+    def sign_evidence_cursor(self, payload: bytes) -> bytes:
+        return hmac.digest(self._secret, b"netra-evidence-cursor-v1\0" + payload, "sha256")
 
     def issue_session(self) -> str:
         with self._lock:
@@ -334,6 +370,8 @@ class AnalysisJobManager:
                 **{f"{state}_total": self._outcomes[state] for state in sorted(TERMINAL)},
                 "duration_seconds_count": self._duration_seconds_count,
                 "duration_seconds_sum": self._duration_seconds_sum,
+                "queue_delay_seconds_buckets": tuple(zip((*_QUEUE_DELAY_BOUNDS, "+Inf"), self._queue_delay)),
+                "queue_delay_seconds_sum": self._queue_delay_sum,
             }
 
     def _snapshot(self, job, *, include_result=True, summary=False):
@@ -358,6 +396,13 @@ class AnalysisJobManager:
         if self._store is not None or summary:
             status["upload_bytes_received"] = job.upload_bytes_received
             status["retention_seconds"] = job.retention_seconds
+        if job.revision is not None:
+            status["ingest"] = {
+                "segments": len(job.revision["segments"]),
+                "received_segments": list(range(len(job.revision["segments"]))) if job.upload_complete
+                else list(self._received_segments(job)),
+                **(job.revision_progress or {"segments_indexed": 0, "rows_indexed": 0}),
+            }
         return status
 
     def _result_with_recording_matches(self, job):
@@ -393,10 +438,18 @@ class AnalysisJobManager:
         if self._storage_failed:
             return
         now = self._clock()
+        parents_in_use = {
+            job.revision["parent_job_id"] for job in self._jobs.values()
+            if job.revision and not job.deleted and (
+                job.state in {"queued", "running", "canceling"} or job.state == "uploading"
+                and (job.expires_at is None or now < job.expires_at)
+            )
+        }
         for job in list(self._jobs.values()):
             if not job.deleted and job.expires_at is not None and job.expires_at <= now:
                 self._update(job, deleted=True)
-            if job.deleted and not job.readers and self._remove_directory(job):
+            if (job.deleted and not job.readers and job.revision_segment_upload is None
+                    and job.id not in parents_in_use and self._remove_directory(job)):
                 del self._jobs[job.id]
 
     @staticmethod
@@ -505,6 +558,114 @@ class AnalysisJobManager:
             job = self._submission_job(owner, submission_id)
             if job is None:
                 raise JobError(404, "Analysis submission not found or expired.")
+            return self._snapshot(job)
+
+    def reserve_revision(self, token, submission_id, settings):
+        owner = self._owner(token)
+        if self._store is None:
+            raise JobError(503, "Evidence revisions require durable analysis storage.")
+        with self._lock:
+            self._check_open()
+            self._reap()
+            existing = self._submission_job(owner, submission_id)
+            if existing is not None:
+                if existing.revision is None or any(existing.revision[key] != value for key, value in settings.items()):
+                    raise JobError(409, "This submission already belongs to a different input.")
+                return self._snapshot(existing)
+
+            parent_id = settings["parent_job_id"]
+            parent = self._job_for_owner(owner, parent_id) if parent_id is not None else None
+            ancestry = {"parent_segments": 0, "parent_snapshot_ref": None, "parent_as_of": None}
+            if parent is not None:
+                if parent.state != "completed" or parent.revision is None:
+                    raise JobError(409, "The parent must be a published evidence revision.")
+                previous = parent.result["analysis_manifest"]["evidence_revision"]
+                if utc_nanoseconds(settings["as_of"]) <= utc_nanoseconds(previous["as_of"]):
+                    raise JobError(422, "A child revision must advance its availability cutoff.")
+                inherited = {(row["source_id"], row["sha256"]) for row in previous["segments"]}
+                if len(inherited) + len(settings["segments"]) > MAX_REVISION_SEGMENTS:
+                    raise JobError(422, "This revision would exceed the cumulative segment limit.")
+                if any((row["source_id"], row["sha256"]) in inherited for row in settings["segments"]):
+                    raise JobError(409, "The parent already contains one of these source segments.")
+                ancestry = {"parent_segments": len(inherited), "parent_snapshot_ref": previous["snapshot_ref"],
+                            "parent_as_of": previous["as_of"]}
+
+            job = self._reserve_job(
+                owner, settings["filename"], submission_id=submission_id, submission_source="revision",
+                revision={**settings, **ancestry}, expires_at=self._clock() + self._result_ttl,
+            )
+            return self._snapshot(job)
+
+    def _received_segments(self, job):
+        return {
+            index: path for index in range(len(job.revision["segments"]))
+            if (path := segment_path(job.directory, index)).is_file()
+        }
+
+    def _revision_job(self, token, job_id):
+        job = self._owned_job(token, job_id)
+        if job.revision is None:
+            raise JobError(404, "Evidence revision not found.")
+        return job
+
+    def open_revision_segment(self, token, job_id, index):
+        """Reserve at most one incoming segment file per job."""
+        with self._lock:
+            job = self._revision_job(token, job_id)
+            if not 0 <= index < len(job.revision["segments"]):
+                raise JobError(404, "This segment is outside the revision manifest.")
+            expected = job.revision["segments"][index]
+            if job.upload_complete and job.state not in {"failed", "canceled"}:
+                return None, expected
+            if job.state != "uploading":
+                raise JobError(409, "This revision is no longer accepting segments.")
+            if segment_path(job.directory, index).is_file():
+                return None, expected
+            if job.revision_segment_upload is not None:
+                raise JobError(409, "A segment is already uploading for this revision.")
+            stage = job.directory / f"receiving-{index:03d}.csv"
+            job.revision_segment_upload = stage
+            return stage, expected
+
+    def finish_revision_segment(self, token, job_id, index, stage, *, valid):
+        if stage is None:
+            return self.get(token, job_id)
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None or job.owner != self._owner(token) or job.revision_segment_upload != stage:
+                raise JobError(404, "The revision segment lease is unavailable.")
+            try:
+                if valid:
+                    if job.state != "uploading" or job.deleted:
+                        raise JobError(409, "This revision is no longer accepting segments.")
+                    target = segment_path(job.directory, index)
+                    _sync_file(stage)
+                    stage.replace(target)
+                    _sync_directory(target.parent)
+                    now = self._clock()
+                    received = sum(file.stat().st_size for file in self._received_segments(job).values())
+                    self._update(job, updated_at=now, expires_at=now + self._result_ttl, upload_bytes_received=received)
+                return self._snapshot(job)
+            finally:
+                job.revision_segment_upload = None
+                stage.unlink(missing_ok=True)
+                if job.state == "canceling":
+                    self._set_state(job, "canceled")
+                    self._purge_durable(job)
+                self._reap()
+
+    def enqueue_revision(self, token, job_id):
+        with self._lock:
+            job = self._revision_job(token, job_id)
+            if job.upload_complete:
+                return self._snapshot(job)
+            if job.state != "uploading" or job.revision_segment_upload is not None:
+                raise JobError(409, "The revision is not ready to commit.")
+            if len(self._received_segments(job)) != len(job.revision["segments"]):
+                raise JobError(409, "Upload every declared segment before committing the revision.")
+            self._set_state(job, "queued", upload_complete=True)
+            self._pending[job.id] = job
+            self._schedule()
             return self._snapshot(job)
 
     def _reusable_feed_jobs(self, owner):
@@ -625,25 +786,42 @@ class AnalysisJobManager:
 
     def _work(self, job):
         start = time.perf_counter()
+        lease = secrets.token_hex(16) if job.revision is not None else None
 
-        def checkpoint(stage):
+        def checkpoint(stage, *, progress=None):
             with self._lock:
-                if job.canceled.is_set() or self._closed or self._storage_failed:
+                if job.canceled.is_set() or self._closed or self._storage_failed or job.revision_lease != lease:
                     raise _Canceled()
-                if self._store is None or job.state != "running" or job.stage != stage:
-                    self._set_state(job, "running", stage)
+                if self._store is None or job.state != "running" or job.stage != stage or (
+                    progress is not None and progress != job.revision_progress
+                ):
+                    self._set_state(job, "running", stage, revision_progress=progress or job.revision_progress)
 
         result = None
         error = None
         try:
-            checkpoint("starting")
-            upload = self._store.committed_path(job.directory) if self._store else job.upload_path
-            result = self._processor(upload, job.filename, job.id, job.directory, checkpoint)
+            with self._lock:
+                wait = max(0.0, self._clock() - job.updated_at)
+                if lease is not None:
+                    if job.canceled.is_set() or self._closed or self._storage_failed:
+                        raise _Canceled()
+                    self._update(job, revision_lease=lease)
+                checkpoint("starting")
+                self._queue_delay[bisect_left(_QUEUE_DELAY_BOUNDS, wait)] += 1
+                self._queue_delay_sum += wait
+            if job.revision is None:
+                upload = self._store.committed_path(job.directory) if self._store else job.upload_path
+                result = self._processor(upload, job.filename, job.id, job.directory, checkpoint)
+            else:
+                parent_id = job.revision["parent_job_id"]
+                parent = self._directory / parent_id / f"{parent_id}.sqlite3" if parent_id else None
+                result = ingest_revision(job.directory, job.revision, job.owner, job.id, parent, checkpoint)
             if not isinstance(result, dict):
                 raise TypeError("A completed analysis must return a results object.")
             files = [job.directory / f"{job.id}{suffix}" for suffix in RESULT_SUFFIXES]
             size = sum(path.stat().st_size for path in files)
-            if size > self._max_result_bytes:
+            result_limit = MAX_REVISION_RESULT_BYTES if lease is not None else self._max_result_bytes
+            if size > result_limit:
                 raise JobError(413, "The generated evidence exceeds the job result size limit.")
             if self._store is not None:
                 checkpoint("publishing")
@@ -653,6 +831,8 @@ class AnalysisJobManager:
                 job.canceled.set()
         except JobError as exc:
             error = exc.detail
+        except RevisionDataError as exc:
+            error = str(exc)
         except Exception:
             LOGGER.error("Unexpected error during capture analysis")
             error = "Capture analysis failed."
@@ -688,15 +868,15 @@ class AnalysisJobManager:
 
     def _finish_durable(self, job, result, error):
         if job.canceled.is_set():
-            self._set_state(job, "canceled")
+            self._set_state(job, "canceled", revision_lease=None)
         elif error is not None:
-            self._set_state(job, "failed", error=error)
+            self._set_state(job, "failed", error=error, revision_lease=None)
         else:
             try:
-                self._set_state(job, "completed", result=result)
+                self._set_state(job, "completed", result=result, revision_lease=None)
             except (TypeError, ValueError):
                 LOGGER.error("Capture results could not be encoded for durable storage")
-                self._set_state(job, "failed", error="Could not finish storing the capture results.")
+                self._set_state(job, "failed", error="Could not finish storing the capture results.", revision_lease=None)
         keep = {f"{job.id}{suffix}" for suffix in RESULT_SUFFIXES} if job.state == "completed" else ()
         self._purge_durable(job, keep=keep)
 
@@ -750,7 +930,8 @@ class AnalysisJobManager:
             job = self._owned_job(token, job_id)
             if job.state not in TERMINAL:
                 job.canceled.set()
-                if self._pending.pop(job.id, None) is not None or job.state == "interrupted":
+                parked_revision = job.revision is not None and job.state == "uploading" and job.revision_segment_upload is None
+                if self._pending.pop(job.id, None) is not None or job.state == "interrupted" or parked_revision:
                     if self._store is None:
                         self._remove_directory(job)
                         self._set_state(job, "canceled")
@@ -777,18 +958,23 @@ class AnalysisJobManager:
     def result_file(self, token: str, job_id: str, suffix: str):
         return self._result_file_for_owner(self._owner(token), job_id, suffix)
 
+    def evidence_query_file(self, token: str, job_id: str):
+        """Lease the result and its authorization scope in the same lock."""
+        return self._result_file_for_owner(self._owner(token), job_id, ".sqlite3", include_scope=True)
+
     def case_evidence_file(self, source_owner: str, job_id: str):
         """Lease evidence after the case service verifies membership and pin scope."""
         return self._result_file_for_owner(source_owner, job_id, ".sqlite3")
 
     @contextmanager
-    def _result_file_for_owner(self, owner: str, job_id: str, suffix: str):
+    def _result_file_for_owner(self, owner: str, job_id: str, suffix: str, *, include_scope=False):
         with self._lock:
             job = self._job_for_owner(owner, job_id)
             path = self._result_path(job, suffix)
+            result = (path, owner, (job.result or {}).get("analysis_manifest", {})) if include_scope else path
             job.readers += 1
         try:
-            yield path
+            yield result
         finally:
             with self._lock:
                 job.readers -= 1

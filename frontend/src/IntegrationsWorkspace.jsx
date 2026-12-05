@@ -5,6 +5,17 @@ import useEvidencePage from "./useEvidencePage.js";
 import "./IntegrationsWorkspace.css";
 
 const ACTION_TIMEOUT = 20_000;
+const OCSF_PROFILE = "ocsf-1.4.0-netraids-v1";
+const LEGACY_PROFILE = "netra-v1";
+const DELIVERY_STATUS = {
+  not_sent: "Ready to send",
+  pending: "Awaiting collector acknowledgement",
+  sending: "Sending to collector",
+  unavailable: "Collector unavailable. Retry delivery.",
+  rejected: "Collector rejected the export. Check its response logs before retrying.",
+  delivered: "Accepted by the collector",
+  empty: "No findings to send",
+};
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
 });
@@ -119,10 +130,18 @@ function FeedPanel({ apiBase, configured, tokenRequired, token, busy, detectorRe
   );
 }
 
-function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuthHeaders, readResponse }) {
+function SiemPanel({ apiBase, configured, collectorConfigured, tokenRequired, token, results, getAuthHeaders, readResponse }) {
   const action = useIntegrationAction();
   const [receipt, setReceipt] = useState(null);
-  const endpoint = results?.job_id ? `${apiBase}/jobs/${encodeURIComponent(results.job_id)}/siem-export` : null;
+  const [selectedProfile, setSelectedProfile] = useState(null);
+  const [downloadOmissions, setDownloadOmissions] = useState(0);
+  const profile = selectedProfile ?? (collectorConfigured ? OCSF_PROFILE : LEGACY_PROFILE);
+  const base = results?.job_id ? `${apiBase}/jobs/${encodeURIComponent(results.job_id)}` : null;
+  const endpoint = base ? `${base}/siem-export?profile=${profile}` : null;
+  const sendToCollector = collectorConfigured && profile === OCSF_PROFILE;
+  const canPublish = configured && !action.pending && (!tokenRequired || Boolean(token));
+  const delivery = receipt?.delivery;
+  const retry = ["unavailable", "rejected", "pending"].includes(delivery?.state);
 
   function download() {
     return action.run("download", async (signal) => {
@@ -130,10 +149,11 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
       if (!response.ok) return readResponse(response);
       const content = await response.blob();
       if (signal.aborted) return;
+      setDownloadOmissions(Number(response.headers.get("X-Netra-Untimed-Findings")));
       const url = URL.createObjectURL(content);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `netra-siem-${results.job_id}.ndjson`;
+      link.download = `netra-${profile}-${results.job_id}.ndjson`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -141,11 +161,10 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
     });
   }
 
-  function publish() {
-    setReceipt(null);
-    return action.run("publish", async (signal) => {
-      const response = await fetchIntegration(endpoint, signal, {
-        method: "POST",
+  function loadDelivery(kind, url, method) {
+    return action.run(kind, async (signal) => {
+      const response = await fetchIntegration(url, signal, {
+        method,
         headers: { ...getAuthHeaders(), "X-Netra-Integration-Token": token },
       });
       const data = await readResponse(response);
@@ -159,22 +178,44 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
       <p>The redacted NDJSON export contains incident summaries and signal counts. It omits endpoints, individual flows, and review notes.</p>
       {!endpoint ? <p className="integration-message">Complete a private capture analysis to export its findings.</p> : <>
         <p className="integration-capture"><strong>{results.filename}</strong></p>
+        <label className="integration-key">
+          <span>Export profile</span>
+          <select value={profile} disabled={Boolean(action.pending)} onChange={(event) => {
+            setSelectedProfile(event.target.value);
+            setDownloadOmissions(0);
+            setReceipt(null);
+          }}>
+            <option value={OCSF_PROFILE}>OCSF 1.4.0 Detection Finding</option>
+            <option value={LEGACY_PROFILE}>NetraIDS incident NDJSON</option>
+          </select>
+        </label>
         <button className="export-csv-btn" type="button" onClick={download} disabled={Boolean(action.pending)}>
           <Download size={15} aria-hidden="true" /> {action.pending === "download" ? "Downloading…" : "Download redacted NDJSON"}
         </button>
         {configured ? <>
-          <button className="export-csv-btn" type="button" onClick={publish}
-            disabled={Boolean(action.pending) || (tokenRequired && !token)}>
-            <Send size={15} aria-hidden="true" /> {action.pending === "publish" ? "Publishing…" : "Publish to SIEM outbox"}
+          <button className="export-csv-btn" type="button" onClick={() => loadDelivery("publish", endpoint, "POST")}
+            disabled={!canPublish}>
+            <Send size={15} aria-hidden="true" /> {action.pending === "publish" ? "Publishing…"
+              : sendToCollector ? retry ? "Retry collector delivery" : "Send to collector" : "Publish to SIEM outbox"}
           </button>
+          {sendToCollector && <button className="inspect-flow-btn" type="button" disabled={!canPublish}
+            onClick={() => loadDelivery("status", `${base}/siem-delivery`, "GET")}>
+            {action.pending === "status" ? "Checking delivery…" : "Refresh delivery status"}
+          </button>}
         </> : <p className="integration-message">Set <code>NETRA_SIEM_OUTBOX_DIR</code> and <code>NETRA_INTEGRATION_TOKEN</code> on the backend to publish to a local collector.</p>}
         {receipt && (
           <div className="integration-receipt" role="status">
-            <strong>{receipt.status === "published" ? "Published to the outbox" : receipt.status === "duplicate" ? "Already published" : "No incidents to publish"}</strong>
+            <strong>{delivery ? DELIVERY_STATUS[delivery.state]
+              : receipt.status === "published" ? "Published to the outbox"
+                : receipt.status === "duplicate" ? "Already published" : "No findings to publish"}</strong>
             <span>{receipt.record_count.toLocaleString()} {receipt.record_count === 1 ? "record" : "records"}</span>
+            {delivery?.attempts > 0 && <span>{delivery.attempts.toLocaleString()} delivery {delivery.attempts === 1 ? "attempt" : "attempts"}</span>}
             {receipt.filename && <code>{receipt.filename}</code>}
           </div>
         )}
+        {(receipt?.untimed_count || downloadOmissions) > 0 && <p className="integration-message" role="status">
+          {(receipt?.untimed_count || downloadOmissions).toLocaleString()} findings omitted because no capture time is available.
+        </p>}
         {action.error && <p className="integration-error" role="alert">{action.error}</p>}
       </>}
     </section>
@@ -200,7 +241,8 @@ export default function IntegrationsWorkspace({ apiBase, results, getAuthHeaders
         {status.data && <FeedPanel key={revision} apiBase={apiBase} configured={status.data.feed_configured}
           tokenRequired={tokenRequired} token={token} busy={busy} detectorReady={detectorReady}
           jobError={jobError} onSubmit={onSubmit} onAccepted={onAccepted} readResponse={readResponse} />}
-        <SiemPanel key={results?.job_id} apiBase={apiBase} configured={status.data?.siem_outbox_configured}
+        <SiemPanel key={`${results?.job_id ?? ""}:${revision}`} apiBase={apiBase} configured={status.data?.siem_outbox_configured}
+          collectorConfigured={status.data?.siem_collector_configured}
           tokenRequired={tokenRequired} token={token} results={results} getAuthHeaders={getAuthHeaders} readResponse={readResponse} />
       </div>
     </div>

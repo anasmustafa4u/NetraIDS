@@ -11,6 +11,8 @@ import pandas as pd
 
 from .incident_correlation import CORRELATION_VERSION, correlate_incidents
 from .incident_store import store_incidents
+from .evidence_query_index import create_query_index
+from .evidence_read import open_evidence
 from .replay_store import store_replay
 from .traffic_features import behavioral_flow_metadata, target_flood_known_packet_counts
 
@@ -150,9 +152,28 @@ def _flow_batches(results, masks, disagreement, source, destination, windows, ev
         yield batch
 
 
+def _rollout_impact(context, flags, events, baseline, challenger, checkpoint):
+    paired = baseline.notna() & challenger.notna()
+    if not paired.any():
+        return None
+    baseline_flags, challenger_flags = baseline.where(paired), challenger.where(paired)
+    workloads = {}
+    for arm, decisions in (("baseline", baseline_flags), ("challenger", challenger_flags)):
+        incidents, memberships = correlate_incidents(context, {**flags, "primary": decisions}, events, checkpoint=checkpoint)
+        workloads[arm] = {"incidents": len(incidents), "incident_flows": len(memberships)}
+    return {
+        "paired_flows": int(paired.sum()), "unpaired_flows": int((~paired).sum()),
+        "disagreeing_flows": int(baseline_flags.ne(challenger_flags).fillna(False).sum()),
+        **workloads,
+        "incident_delta": workloads["challenger"]["incidents"] - workloads["baseline"]["incidents"],
+        "incident_flow_delta": workloads["challenger"]["incident_flows"] - workloads["baseline"]["incident_flows"],
+    }
+
+
 def store_evidence(
     path, results, capture, detector, source_events, target_events, target_flags,
-    *, checkpoint=None, metadata=None, shared_feature_exclusions=None,
+    *, checkpoint=None, metadata=None, shared_feature_exclusions=None, evaluation_review=None,
+    rollout_baseline_flags=None,
 ):
     """Index every flow, retaining the original one-minute group memberships."""
     exclusions = None
@@ -205,6 +226,8 @@ def store_evidence(
     event_keys = {"source": {}, "target": {}}
     events = list(_event_records(source_events, target_events))
     with closing(sqlite3.connect(path)) as db, db:
+        # Pack the original flow JSON and the new indexes within the job's disk budget.
+        db.execute("PRAGMA page_size = 8192")
         db.execute("PRAGMA foreign_keys = ON")
         db.executescript("""
             CREATE TABLE flows (
@@ -241,7 +264,17 @@ def store_evidence(
         incidents, memberships = correlate_incidents(context, flags, events, checkpoint=checkpoint)
         store_incidents(db, incidents, memberships, checkpoint=checkpoint)
         replay = store_replay(db, context, masks, alert_bits=alert_bits, checkpoint=checkpoint)
+        create_query_index(db, checkpoint)
+        if evaluation_review is not None:
+            from .evaluation_review import store_review
 
+            store_review(db, **evaluation_review, checkpoint=checkpoint)
+
+    rollout_impact = None
+    if rollout_baseline_flags is not None and "is_research_shadow_alert" in results.columns:
+        rollout_impact = _rollout_impact(
+            context, flags, events, rollout_baseline_flags, results["is_research_shadow_alert"], checkpoint,
+        )
     binary_threshold = getattr(detector, "generalized_threshold", None)
     thresholds = (
         {"binary_classifier": float(binary_threshold)}
@@ -263,6 +296,8 @@ def store_evidence(
         "agreement_rows": int(disagreement.notna().sum()),
         "model_signals": signal_counts,
         "replay": replay,
+        **({"evaluation_review": True} if evaluation_review is not None else {}),
+        **({"rollout_impact": rollout_impact} if rollout_impact is not None else {}),
         "incidents": {
             "correlation_version": CORRELATION_VERSION,
             "total": len(incidents),
@@ -281,7 +316,7 @@ def store_evidence(
     }
 
 
-def query_flows(path, *, q, signal, event_id, limit, offset, incident_id=None, flow_number=None):
+def flow_conditions(*, q, signal, event_id, incident_id=None, flow_number=None):
     clauses = []
     params = []
     if q.strip():
@@ -294,14 +329,20 @@ def query_flows(path, *, q, signal, event_id, limit, offset, incident_id=None, f
         clauses.append("(source_event = ? OR target_event = ?)")
         params.extend((event_id, event_id))
     if incident_id is not None:
-        clauses.append("flow_number IN (SELECT flow_number FROM incident_flows WHERE incident_id = ?)")
+        clauses.append("flows.flow_number IN (SELECT flow_number FROM incident_flows WHERE incident_id = ?)")
         params.append(incident_id)
     if flow_number is not None:
-        clauses.append("flow_number = ?")
+        clauses.append("flows.flow_number = ?")
         params.append(flow_number)
+    return clauses, params
+
+
+def query_flows(path, *, q, signal, event_id, limit, offset, incident_id=None, flow_number=None, cancelled=None):
+    clauses, params = flow_conditions(q=q, signal=signal, event_id=event_id,
+                                     incident_id=incident_id, flow_number=flow_number)
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
 
-    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
+    with open_evidence(path, cancelled) as db:
         total = db.execute(f"SELECT COUNT(*) FROM flows{where}", params).fetchone()[0]
         page = db.execute(
             f"SELECT evidence FROM flows{where} ORDER BY flow_number LIMIT ? OFFSET ?",

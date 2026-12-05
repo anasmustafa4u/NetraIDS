@@ -26,7 +26,7 @@
 .integration-intro h2 svg, .integration-panel h2 svg { color: var(--accent); }
 .integration-intro p, .integration-panel p { color: var(--text-3); }
 .integration-panel { display: grid; gap: 10px; min-width: 0; }
-.integration-panel > .export-csv-btn { justify-self: start; }
+.integration-panel > :is(.export-csv-btn, .inspect-flow-btn) { justify-self: start; }
 .integration-panel .integration-capture { overflow-wrap: anywhere; color: var(--text); }
 
 .integration-key {
@@ -40,7 +40,7 @@
 
 .integration-key span { display: flex; align-items: center; gap: 5px; }
 .integration-key svg { color: var(--accent); }
-.integration-key input {
+.integration-key :is(input, select) {
   min-width: 0;
   min-height: 36px;
   padding: 6px 10px;
@@ -51,7 +51,7 @@
   font-family: var(--mono);
 }
 
-.integration-key input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.integration-key :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .integration-snapshots { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .integration-snapshots li, .integration-receipt {

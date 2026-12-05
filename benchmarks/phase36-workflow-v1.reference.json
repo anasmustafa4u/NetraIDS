@@ -1,0 +1,158 @@
+{
+  "baseline_archive_sha256": "7bc54511a9f233aa8c71a1559dc8b182fbe009aff0a3592c570aec3e29e7833f",
+  "builds": {
+    "phase23": {
+      "api_sha256": "68498645708550cd286ddefb1d2f25d370922d348c42bdbec066b5ec426e8643",
+      "frontend_sha256": {
+        "assets/ThroughputChart-CUfm3tvL.js": "d89d6893bdd3ad001aa2ae9b8862d3267dbbd4fb13174c7b675e6e08bd9fe1c2",
+        "assets/index-BnlBJFDg.js": "b19e7bfebeb07665d53f61b900f65e47db71a234509ae1813ddf586e97c229db",
+        "assets/index-teyIXUAF.css": "13f1b83dfc81c1bca537aaa010d47b24b4bcd63ca5718deb80445a35eafeef22",
+        "index.html": "256f642402545c220d7afbd5ae875031df1d540853bac4f7226bcd594b1f25cf"
+      }
+    },
+    "phase36": {
+      "api_sha256": "b8d246c387ba9c2418fec5a0562bc5479992bda12254d1b66903f02198a5705f",
+      "frontend_sha256": {
+        "assets/EvaluationReview-BLAVvAtf.css": "afd309c5731fdf62356e8bc9c97ad2d17178d51d8bd158a515bb47bfc81895a1",
+        "assets/EvaluationReview-DhgJgxW_.js": "b066e0efe3144ec9fb45018418ce1bb53b872f12fd4f04cb516110c5c390647d",
+        "assets/ThroughputChart-B9URNH7e.js": "76edd0554c028e048ea604aa477b34fd45defbac392c44100a3a35f204a0391e",
+        "assets/index-B1d3Zpe9.js": "4288c8d6289119a02b453d366552a530ece83e1c6dc890908414ef173699caf4",
+        "assets/index-m_Qw5dhK.css": "72021a4848102d85dd9d15c39ec45db2e7fd8bc43d4aa5b16cfdd535ba0821a6",
+        "index.html": "8d6fb6dc15cef29a4bae70ccc46ece523a9e65332634e1001b25bc0b0d4de2d2"
+      }
+    }
+  },
+  "capture_sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+  "model_sha256": {
+    "isolation_forest.joblib": "0ee8a190502cf6eda6d7eefcaf844882db0e596e3e0ee1a977230c2fe0cef8c3",
+    "random_forest.joblib": "6ae6f373c4ab1f8abcfda08562dbbb3c18d9262ec558775ffde13ee45a132caa"
+  },
+  "participants": 0,
+  "schema": "netraids-phase36-workflow-v1",
+  "trials": [
+    {
+      "block": 1,
+      "browser": "Chrome/159.0.8154.58",
+      "capture_sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+      "kind": "netra_phase36_scripted_workflow",
+      "observations": [
+        {
+          "completed": true,
+          "expected_flow": "Flow 1",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 1",
+          "task": "incident_first_flow",
+          "time_to_correct_flow_ms": 238.8
+        },
+        {
+          "completed": true,
+          "expected_flow": "Flow 3",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 3",
+          "task": "next_minute_first_flow",
+          "time_to_correct_flow_ms": 235.3
+        }
+      ],
+      "position": 1,
+      "release": "phase23",
+      "viewport": {
+        "height": 900,
+        "reduced_motion": true,
+        "width": 1440
+      }
+    },
+    {
+      "block": 1,
+      "browser": "Chrome/159.0.8154.58",
+      "capture_sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+      "kind": "netra_phase36_scripted_workflow",
+      "observations": [
+        {
+          "completed": true,
+          "expected_flow": "Flow 1",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 1",
+          "task": "incident_first_flow",
+          "time_to_correct_flow_ms": 231.1
+        },
+        {
+          "completed": true,
+          "expected_flow": "Flow 3",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 3",
+          "task": "next_minute_first_flow",
+          "time_to_correct_flow_ms": 232.5
+        }
+      ],
+      "position": 2,
+      "release": "phase36",
+      "viewport": {
+        "height": 900,
+        "reduced_motion": true,
+        "width": 1440
+      }
+    },
+    {
+      "block": 2,
+      "browser": "Chrome/159.0.8154.58",
+      "capture_sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+      "kind": "netra_phase36_scripted_workflow",
+      "observations": [
+        {
+          "completed": true,
+          "expected_flow": "Flow 1",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 1",
+          "task": "incident_first_flow",
+          "time_to_correct_flow_ms": 129.9
+        },
+        {
+          "completed": true,
+          "expected_flow": "Flow 3",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 3",
+          "task": "next_minute_first_flow",
+          "time_to_correct_flow_ms": 231.6
+        }
+      ],
+      "position": 1,
+      "release": "phase36",
+      "viewport": {
+        "height": 900,
+        "reduced_motion": true,
+        "width": 1440
+      }
+    },
+    {
+      "block": 2,
+      "browser": "Chrome/159.0.8154.58",
+      "capture_sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+      "kind": "netra_phase36_scripted_workflow",
+      "observations": [
+        {
+          "completed": true,
+          "expected_flow": "Flow 1",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 1",
+          "task": "incident_first_flow",
+          "time_to_correct_flow_ms": 231.7
+        },
+        {
+          "completed": true,
+          "expected_flow": "Flow 3",
+          "incorrect_selections": 0,
+          "observed_flow": "Flow 3",
+          "task": "next_minute_first_flow",
+          "time_to_correct_flow_ms": 230
+        }
+      ],
+      "position": 2,
+      "release": "phase23",
+      "viewport": {
+        "height": 900,
+        "reduced_motion": true,
+        "width": 1440
+      }
+    }
+  ]
+}

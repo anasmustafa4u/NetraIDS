@@ -81,6 +81,8 @@ The fresh Compose project starts with an empty lifecycle registry. If you operat
 - Use a CIC-compatible CSV that satisfies the mounted model’s feature schema. The historical CIC-trained models expect 80 features. For recorded packets, upload a `.pcap`, `.pcapng`, or `.pcap10` file. The container includes the offline converter. Dashboard uploads allow up to 64 MiB and 100,000 flows. The converter has a three-minute limit and a 128 MiB converted-data limit.
 - Include timestamps, endpoints, and packet counts when available. Explicit offsets are converted to UTC, and timestamps without offsets are interpreted as UTC. Flows without a usable timestamp remain visible in **Flow evidence** and are counted separately in **Replay**. Missing inputs reduce the coverage of rules that use them.
 - In **Flow evidence**, search by endpoint, port, flow identifier, or classification. The behavioral timeline links events to their contributing rows. An incident’s grouping reasons show the evidence that connected its members. Keep in mind that a detector flag calls for review and a saved review records the analyst’s decision.
+- Managed job clients can page through a fixed evidence snapshot and filter by exact endpoints or event time. Existing captures remain readable and can be indexed during a stopped deployment. [Evidence query and migration guide](phase38-evidence-query.md)
+- For large normalized flow collections and approved passive feeds, submit checksummed segments to a durable revision, inspect its ingest progress, and reopen the published observation evidence in Replay or Casebook. [Durable revision API and limits](phase39-durable-revisions.md)
 - In **Evaluation**, use the labeled eligible-flow counts alongside attack recall, benign false-alert rates, and the 95% Wilson intervals. The intervals describe uncertainty within the supplied sample. Model disagreements can be inspected on their contributing flows. If the fitted comparison bundle is installed, **Compare three models** shows accuracy on labeled flows and prediction distributions on unlabeled flows. PCAP files supply packet observations and need independent labels for measured accuracy.
 - Export before the analysis expires. **Export CSV** contains flow-level findings. **Download evaluation JSON** includes capture and policy provenance. **Download redacted NDJSON** omits endpoints, individual flows, and review notes while retaining incident types, counts, stable event IDs, and UTC minute when available. Apply your organization’s sharing rules to each export.
 
@@ -175,6 +177,16 @@ After verification, open `report.txt` and look up its finding IDs in `evidence.j
 
 `manifest.json` records the SHA-256 and byte count of the report and machine-readable evidence. Both JSON files use UTF-8, sorted object keys, and compact separators. The SHA-256 of `evidence.json` is the canonical evidence fingerprint. Re-exporting the same saved revision with the same profile yields the same fingerprint. A downloaded archive remains verifiable offline after the source capture expires or is deleted.
 
+## Review model disagreements and the alert budget
+
+Open **Evaluation** for a completed capture and choose two different recorded detectors or policies under **Model disagreement and alert-budget review**. The default compares the capture's active model policy with a recorded shadow or detector. The active model policy refers to the model signals used at capture time. The individual policies are also selectable when their decisions were recorded.
+
+**Both alert**, **Active only**, **Challenger only**, and **Neither** partition the flows with both decisions. Open any category to page through the original flow records and inspect one by its flow number. The comparison counts unlabeled flows when both decisions exist, and reports flows missing either decision separately. Results recorded before this view was introduced need a new analysis to index their decisions.
+
+Cutoff exploration requires the SHA-256 of an approved development capture. Set `NETRA_DEVELOPMENT_CAPTURE_SHA256` to one or more comma-separated SHA-256 digests when starting the API. In Compose, set the variable before running `docker compose up -d`. Use `shasum -a 256` on the exact approved input file. Keep locked independent evaluation inputs outside this development allowlist.
+
+For a pair with a score-bearing challenger, enter a trial cutoff on the approved analysis. The panel uses the captured comparison operator and reports missed attacks and false alerts per 10,000 benign flows. Both columns use the same labeled, paired rows with a finite challenger score. A class with zero eligible rows has an unavailable measure. The preview reads the saved evidence and leaves the recorded policy, decision rows, and qualification receipts intact.
+
 ## Enable operator controls, feeds, and an outbox
 
 The default Compose deployment supports manual uploads and downloadable findings. For authorized feed import, SIEM outbox publication, or model lifecycle changes, configure an operator token. Keep credential setup and the dashboard on a trusted local deployment.
@@ -218,6 +230,7 @@ docker compose -p "$netra_release_project" -f compose.yaml -f "$netra_operator_o
 
 - **Import snapshots.** Write a finished CIC-compatible CSV to the feed by renaming it into the directory and make it readable to the container account. Enter the token in **Integrations**, select **Load snapshots**, then choose **Import**. The current session reuses a completed analysis for a byte-identical snapshot.
 - **Publish findings.** On a completed private analysis, select **Publish to SIEM outbox** with the token. A local collector with read access can ingest the finished `netra-*.ndjson` files and deduplicate using `event_id`. Keep files in the outbox according to your retention policy so repeat publishes can return the existing receipt.
+- **Deliver OCSF findings.** Configure a collector endpoint and select **OCSF 1.4.0 Detection Finding** to send a redacted batch and track its acknowledgement. [Collector setup, field mapping, and backup procedure](phase35-operator-pilot.md)
 - **Review model changes.** In **Model lifecycle**, inspect the active artifact, revision, and capture monitoring. Supply the token to **Load operator controls**, select an installed Random Forest candidate, and enter a reason to **Save shadow selection**. Analyze a fresh capture to compare the models on the same flows. The active model still supplies findings. Promote or roll back with a recorded reason after your review, then confirm the revision and artifact fingerprint. A completed capture retains the model revision it used during analysis.
 
 ## Check health and recover

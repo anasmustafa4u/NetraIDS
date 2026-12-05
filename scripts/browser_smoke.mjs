@@ -10,7 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 const usage = "Usage: node scripts/browser_smoke.mjs --url http://127.0.0.1:8000 --capture capture.csv " +
-  "[--chrome executable] [--measure] [--phase22] [--phase24]";
+  "[--chrome executable] [--measure] [--phase22] [--phase24] [--phase36-workflow] [--phase38]";
 
 async function chromeExecutable(configured) {
   if (configured) return configured;
@@ -545,7 +545,43 @@ async function checkInvestigation({ query, send, key, focus, navigate, ax }) {
   console.log(`✓ Phase 24 traces ${origin.label} from incident to exact UTC minute and flow and back, including 390 px reduced motion`);
 }
 
-async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
+function workflowObservation(task, expected, observed, started) {
+  const elapsed = Number((performance.now() - started).toFixed(1));
+  const completed = expected === observed;
+  return {
+    task,
+    expected_flow: expected,
+    observed_flow: observed,
+    completed,
+    incorrect_selections: completed ? 0 : 1,
+    time_to_correct_flow_ms: completed ? elapsed : null,
+  };
+}
+
+async function checkCursorPaging({ query, key, focus, navigate }) {
+  await navigate("Flow evidence");
+  const firstRow = (flowNumber) => query((number) =>
+    document.querySelector('[aria-label="Flow matches"] tbody tr')?.dataset.flowNumber === String(number), flowNumber);
+  const next = '[aria-label="Next flows page"]';
+  const previous = '[aria-label="Previous flows page"]';
+  await waitFor("the first flow on page one", () => firstRow(1));
+  for (const [selector, number] of [[next, 26], [next, 51], [previous, 26], [previous, 1]]) {
+    assert(await focus(selector), "Flow paging control could not receive focus");
+    await key("Enter");
+    await waitFor(`flow ${number} at the start of the cursor page`, () => firstRow(number));
+  }
+  assert(await focus(".evidence-search input"), "Flow search could not receive focus");
+  await query(() => {
+    const input = document.activeElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "synthetic-performance-100000");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await key("Enter");
+  await waitFor("the exact flow after a search resets the cursor", () => firstRow(100000));
+  console.log("✓ Flow evidence pages forward, back and resets its cursor for a new filter");
+}
+
+async function runSmoke(browser, url, capture, { measure, phase22, phase24, "phase36-workflow": workflow, phase38 }) {
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
@@ -607,7 +643,7 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Page.bringToFront");
-  if (measure || phase22) {
+  if (measure || phase22 || workflow) {
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   }
   await send("Emulation.setEmulatedMedia", motionMedia(true));
@@ -657,6 +693,7 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
     diagnostics: () => query(() => document.querySelector(".analysis-job-progress")?.innerText) });
   console.log("✓ Keyboard activation runs a real capture and renders its findings");
 
+  const incidentStarted = performance.now();
   await navigate("Incidents");
   const incident = ".incident-list button.incident-item";
   await waitFor("a correlated incident", () => focus(incident));
@@ -682,10 +719,13 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   assert(await focus(inspection), "The linked flow inspection button could not receive focus");
   await key("Enter");
   await waitFor("the flow evidence modal", () => query(() => document.querySelector("dialog[open]") !== null));
-  assert.deepEqual(await query(() => ({
+  const openedIncidentFlow = await query(() => ({
     label: document.querySelector("dialog[open] .evidence-eyebrow")?.textContent.trim(),
     endpoints: [...document.querySelectorAll("dialog[open] .evidence-endpoints code")].map((endpoint) => endpoint.textContent),
-  })), evidence, "The evidence dialog should match the linked flow number and both observed endpoints");
+  }));
+  const incidentObservation = workflow
+    ? workflowObservation("incident_first_flow", "Flow 1", openedIncidentFlow.label, incidentStarted) : null;
+  assert.deepEqual(openedIncidentFlow, evidence, "The evidence dialog should match the linked flow number and both observed endpoints");
   const modalAX = await ax();
   requireAX(modalAX, "dialog", /^Flow evidence$/);
   requireAX(modalAX, "button", /^Close flow evidence$/);
@@ -699,6 +739,7 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
     !document.querySelector("dialog[open]") && document.activeElement === document.querySelector(selector), inspection));
   console.log("✓ Incident grouping and the exact linked flow are available through keyboard-accessible evidence");
 
+  const replayStarted = performance.now();
   await navigate("Replay");
   const scrubber = 'input[type="range"][aria-label="Seek to a recorded UTC minute"]';
   const replayWindow = (index) => query((selector, expectedIndex) => {
@@ -728,6 +769,23 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   assert(Date.parse(next.times[0].iso) > Date.parse(initial.times[0].iso), "Seeking should advance to a later recorded UTC minute");
   assert(next.flows.length > 0 && next.flows.every((flow) => !initial.flows.includes(flow)),
     "Adjacent replay windows should show their own flow evidence");
+  if (workflow) {
+    const observed = '.replay-evidence button[aria-label^="Inspect Flow "]';
+    assert(await focus(observed), "The sought replay window should expose a flow inspection control");
+    await key("Enter");
+    const label = await waitFor("the replay flow inspection", () => query(() =>
+      document.querySelector("dialog[open] .evidence-eyebrow")?.textContent.trim()));
+    const replayObservation = workflowObservation("next_minute_first_flow", "Flow 3", label, replayStarted);
+    assert.deepEqual(browser.pageExceptions, [], "Chrome recorded an uncaught dashboard exception");
+    console.log(JSON.stringify({
+      kind: "netra_phase36_scripted_workflow",
+      capture_sha256: createHash("sha256").update(await readFile(capture)).digest("hex"),
+      browser: (await browser.send("Browser.getVersion")).product,
+      viewport: { width: 1440, height: 900, reduced_motion: true },
+      observations: [incidentObservation, replayObservation],
+    }));
+    return;
+  }
   if (phase22) {
     assert(await query((selector) => {
       const arrival = document.querySelector(".replay-evidence .analyst-evidence-arrival");
@@ -761,6 +819,7 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   if (measure) {
     await measureBrowser({ browser, send, query, key, focus, navigate, capture, scrubber, replayWindow, lastIndex });
   }
+  if (phase38) await checkCursorPaging({ query, key, focus, navigate });
 
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -830,6 +889,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     url: { type: "string" }, capture: { type: "string" }, chrome: { type: "string" }, help: { type: "boolean" },
     measure: { type: "boolean" }, phase22: { type: "boolean" }, phase24: { type: "boolean" },
+    "phase36-workflow": { type: "boolean" }, phase38: { type: "boolean" },
   } });
   if (values.help) {
     console.log(usage);

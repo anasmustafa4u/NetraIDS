@@ -12,6 +12,8 @@ import pandas as pd
 import api
 from src.analysis_jobs import AnalysisJobManager
 from src.flow_feed import FlowFeedError
+from src.siem_delivery import SiemDelivery
+from src.siem_export import OCSF_PROFILE
 
 
 _KEY = {"X-Netra-Integration-Token": "test-integration-key"}
@@ -45,6 +47,7 @@ class IntegrationsApiTests(unittest.IsolatedAsyncioTestCase):
         values = {
             "job_manager": manager, "detector": _Detector(), "FLOW_FEED_DIR": self.feed,
             "SIEM_OUTBOX_DIR": self.outbox, "INTEGRATION_TOKEN": _KEY["X-Netra-Integration-Token"],
+            "siem_delivery": None,
         }
         for name, value in values.items():
             setting = patch.object(api, name, value)
@@ -163,3 +166,39 @@ class IntegrationsApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(duplicate.json(), {**receipt, "status": "duplicate"})
         self.assertEqual((self.outbox / receipt["filename"]).read_bytes(), before.content)
         self.assertEqual(len(list(self.outbox.iterdir())), 1)
+
+    async def test_ocsf_receipt_survives_restart_and_retries_exact_bytes(self):
+        snapshot = (await self.snapshots())[self.source.name]
+        owner, other = await self.session(), await self.session()
+        job = await self.submit(snapshot, owner)
+        await self.complete(job["id"], owner)
+        base = f"/jobs/{job['id']}"
+        url = f"{base}/siem-export?profile={OCSF_PROFILE}"
+        status_url = f"{base}/siem-delivery"
+        journal = self.outbox.parent / "delivery.sqlite3"
+        destination = "https://collector.example.test/findings"
+        header = {**owner, **_KEY}
+        delivery = SiemDelivery(journal, destination)
+        with patch.object(api, "siem_delivery", delivery), patch.object(delivery, "_post", return_value="unavailable") as send:
+            self.assertEqual((await self.client.get(status_url, headers=owner)).status_code, 403)
+            self.assertEqual((await self.client.get(status_url, headers={**other, **_KEY})).status_code, 404)
+            first = (await self.client.post(url, headers=header)).json()
+            self.assertEqual(first["delivery"]["state"], "unavailable")
+            self.assertEqual(first["delivery"]["attempts"], 1)
+            first_batch = send.call_args.args[0]
+            self.assertEqual((await self.client.get(url, headers=owner)).content, first_batch.content)
+            self.assertIn('netra_siem_delivery_attempts_total{outcome="unavailable"} 1',
+                          (await self.client.get("/metrics")).text)
+
+        restarted = SiemDelivery(journal, destination)
+        with patch.object(api, "siem_delivery", restarted), patch.object(restarted, "_post", return_value="delivered") as retry:
+            lookup = (await self.client.get(status_url, headers=header)).json()
+            self.assertEqual(lookup["delivery"], first["delivery"])
+            reimport = await self.submit(snapshot, owner)
+            self.assertEqual(reimport["id"], job["id"])
+            delivered = (await self.client.post(url, headers=header)).json()
+            self.assertEqual(delivered["delivery"]["state"], "delivered")
+            self.assertEqual(delivered["delivery"]["attempts"], 2)
+            self.assertEqual((await self.client.post(url, headers=header)).json(), delivered)
+            retry.assert_called_once_with(first_batch)
+            self.assertEqual((self.outbox / delivered["filename"]).read_bytes(), first_batch.content)

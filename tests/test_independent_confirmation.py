@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.capture_group_intervals import paired_group_uncertainty
 from src.independent_confirmation import confirm_candidate
 from src.serving_bundle import ServingCatalog
 from src.serving_qualification import promotion_qualification
@@ -26,6 +27,12 @@ _ADMISSION_CHECKS = (
 
 def _sha(data):
     return sha256(data).hexdigest()
+
+
+def _rewrite_admission(options, receipt):
+    content = json.dumps(receipt).encode("utf-8")
+    options["admission_path"].write_bytes(content)
+    options["admission_sha256"] = _sha(content)
 
 
 @pytest.fixture
@@ -56,7 +63,7 @@ def nominated_catalog():
 
 @pytest.fixture
 def make_admission(tmp_path, nominated_catalog):
-    def write(*, benign_groups=5, meet_recall=True):
+    def write(*, benign_groups=5, meet_recall=True, alerts_by_group=None):
         matrix_path = tmp_path / "matrix.csv"
         confusion = {}
         source_digests = {}
@@ -75,6 +82,8 @@ def make_admission(tmp_path, nominated_catalog):
                 alerts = index % 2
                 if attack and meet_recall:
                     alerts = 5 + index % 5
+                if alerts_by_group is not None:
+                    alerts = alerts_by_group[index]
                 totals[group] = {"benign": 0 if attack else row_count, "attack": row_count if attack else 0}
                 confusion[group] = (0, 0, row_count - alerts, alerts) if attack else (row_count - alerts, alerts, 0, 0)
                 for row in range(1, row_count + 1):
@@ -118,6 +127,8 @@ def test_confirmed_report_can_be_verified_by_the_real_promotion_gate(nominated_c
     assert (external["candidate_id"], external["status"], external["rows_scored"]) == (_TESTBED, "confirmed", 6_100)
     assert external["qualification_sha256"] == options["admission_sha256"]
     confirmation = external["confirmation"]
+    assert confirmation["cutoff"] == nominated_catalog.identity(_CANDIDATE)["cutoff"]
+    assert confirmation["comparison"] == ">"
     assert confirmation["score_sha256"] == expected_score_digest
     assert confirmation["eligible_rows"] == 6_100
     assert {group: tuple(counts) for group, counts in confirmation["recording_confusion_counts"].items()} == confusion
@@ -145,6 +156,35 @@ def test_failed_recall_is_recorded_without_confirmation(nominated_catalog, make_
     assert report["promotion_status"] != "independent_confirmation_complete"
 
 
+@pytest.mark.parametrize(
+    ("alerts_by_group", "metric", "estimate_bound", "interval_index", "failure_reason"),
+    [
+        ([0, 1, 0, 1, 0, 0, 0, 2, 5, 8], "attack_recall", 0.10, 0, "lower interval endpoint"),
+        ([6, 0, 0, 0, 0, 5, 6, 7, 8, 9], "benign_false_alert_rate", 0.001, 1, "upper interval endpoint"),
+    ],
+)
+def test_observed_rates_pass_but_recording_interval_blocks_promotion(
+    alerts_by_group, metric, estimate_bound, interval_index, failure_reason, nominated_catalog, make_admission,
+):
+    options, group_counts, _ = make_admission(alerts_by_group=alerts_by_group)
+
+    report = confirm_candidate(nominated_catalog, **options)
+
+    external = report["external"]
+    assert external["status"] == "threshold_requirements_not_met"
+    assert not external["qualification_result"]["eligible"]
+    assert failure_reason in external["qualification_result"]["reason"]
+    assert external["metrics"]["pooled"]["attack_recall"] >= 0.10
+    assert external["metrics"]["pooled"]["benign_false_positive_rate"] <= 0.001
+    baseline = {group: (tn + fp, 0, fn + tp, 0) for group, (tn, fp, fn, tp) in group_counts.items()}
+    settings = nominated_catalog.protocol["uncertainty"]["paired_group_bootstrap"]
+    bounds = paired_group_uncertainty(group_counts, baseline, settings)["candidate"][metric]["interval"]
+    if interval_index == 0:
+        assert bounds[0] < estimate_bound
+    else:
+        assert bounds[1] > estimate_bound
+
+
 def test_frozen_no_nominee_exits_before_opening_either_input(tmp_path):
     catalog = ServingCatalog()
     assert catalog.selection["nominee"] is None
@@ -168,10 +208,55 @@ def test_unpinned_inputs_are_rejected_without_loading_a_model(corrupt, nominated
     nominated_catalog.load.assert_not_called()
 
 
-def test_four_benign_recording_groups_are_insufficient_even_with_ten_total(nominated_catalog, make_admission):
-    options, _, _ = make_admission(benign_groups=4)
+@pytest.mark.parametrize("benign_groups", [4, 6])
+def test_four_groups_bearing_either_class_are_insufficient_even_with_ten_total(
+    benign_groups, nominated_catalog, make_admission,
+):
+    options, _, _ = make_admission(benign_groups=benign_groups)
 
     with pytest.raises(ValueError, match="(?i)group|recording|support"):
+        confirm_candidate(nominated_catalog, **options)
+
+    nominated_catalog.load.assert_not_called()
+
+
+def test_mixed_groups_cannot_make_up_for_too_few_original_recordings(nominated_catalog, make_admission):
+    options, _, _ = make_admission()
+    receipt = json.loads(options["admission_path"].read_bytes())
+    groups = receipt["recording_groups"]
+    removed = groups.pop("synthetic-recording-09")
+    groups["synthetic-recording-00"]["attack"] += removed["attack"]
+    _rewrite_admission(options, receipt)
+    options["matrix_path"].unlink()
+
+    with pytest.raises(ValueError, match="too few independent groups"):
+        confirm_candidate(nominated_catalog, **options)
+
+    nominated_catalog.load.assert_not_called()
+
+
+def test_rehashed_matrix_still_requires_admitted_class_counts(nominated_catalog, make_admission):
+    options, _, _ = make_admission()
+    matrix = pd.read_csv(options["matrix_path"])
+    matrix.loc[0, ["label", "target"]] = ["ATTACK", 1]
+    matrix.to_csv(options["matrix_path"], index=False)
+    receipt = json.loads(options["admission_path"].read_bytes())
+    receipt["matrix_sha256"] = _sha(options["matrix_path"].read_bytes())
+    _rewrite_admission(options, receipt)
+
+    with pytest.raises(ValueError, match="class counts differ"):
+        confirm_candidate(nominated_catalog, **options)
+
+    nominated_catalog.load.assert_not_called()
+
+
+def test_mutating_the_locked_cutoff_stops_before_opening_evaluation_inputs(nominated_catalog, make_admission):
+    options, _, _ = make_admission()
+    nominated_catalog.identity.return_value["cutoff"] += 0.1
+    options["admission_path"].unlink()
+    options["matrix_path"].unlink()
+
+    with pytest.raises(ValueError, match="cutoff"):
         confirm_candidate(nominated_catalog, **options)
 
     nominated_catalog.load.assert_not_called()

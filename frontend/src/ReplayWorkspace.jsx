@@ -121,7 +121,7 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
   const [selection, setSelection] = useState(null);
   if (selection && selection.index !== position.index) setSelection(null);
   const selectedFlow = selection?.index === position.index ? selection.flow : null;
-  const { window: minute, flows, events, incidents } = snapshot ?? {};
+  const { window: minute, flows, events, incidents, revision_context: revisionContext } = snapshot ?? {};
   const arrival = minute ? `${minute.index}:${position.flowPage}:${position.eventPage}:${position.incidentPage}` : null;
   return (
     <>
@@ -135,13 +135,26 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
           </div>
           {minute && <dl aria-label="Window findings">
             <div><dt>Flows</dt><dd>{minute.flow_count.toLocaleString()}</dd></div>
-            <div><dt>Flagged</dt><dd>{minute.flagged_flow_count.toLocaleString()}</dd></div>
-            <div><dt>Events</dt><dd>{minute.event_count.toLocaleString()}</dd></div>
-            <div><dt>Incidents</dt><dd>{minute.incident_count.toLocaleString()}</dd></div>
+            {revisionContext
+              ? <div><dt>Late</dt><dd>{Object.values(revisionContext.late_flows_by_source).reduce((total, count) => total + count, 0)}</dd></div>
+              : <>
+                <div><dt>Flagged</dt><dd>{minute.flagged_flow_count.toLocaleString()}</dd></div>
+                <div><dt>Events</dt><dd>{minute.event_count.toLocaleString()}</dd></div>
+                <div><dt>Incidents</dt><dd>{minute.incident_count.toLocaleString()}</dd></div>
+              </>}
           </dl>}
         </div>
+        {revisionContext && (revisionContext.coverage.length
+          ? <ul className="evidence-message" aria-label="Recorded sensor coverage">
+            {revisionContext.coverage.map((coverage) => (
+              <li key={`${coverage.source_id}:${coverage.start}`}>
+                <strong>{coverage.source_id}</strong> · {coverage.state} · {utc(coverage.start)} to {utc(coverage.end)}
+              </li>
+            ))}
+          </ul>
+          : <p className="evidence-message">Sensor coverage is unavailable for this minute.</p>)}
         <FlowTable rows={flows?.rows ?? []} start={flows?.offset ?? 0} fullCapture ready={Boolean(flows)}
-          showPrimary={showPrimary} inspectedFlow={selectedFlow}
+          showPrimary={showPrimary} observationOnly={Boolean(revisionContext)} inspectedFlow={selectedFlow}
           trackedFlowNumber={trackedFlowNumber} focusTrackedFlow={focusTrackedFlow} onInspect={(flow) => {
           onPause();
           setSelection({ index: position.index, flow });
@@ -150,10 +163,10 @@ function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loadi
           total={flows?.total ?? null} onChange={(page) => onPage("flowPage", page)} keepControls />
       </section>
       {children}
-      <div className="replay-findings-grid">
+      {!revisionContext && <div className="replay-findings-grid">
         <ReplayFindingList type="events" data={events} page={position.eventPage} onPage={(page) => onPage("eventPage", page)} />
         <ReplayFindingList type="incidents" data={incidents} page={position.incidentPage} onPage={(page) => onPage("incidentPage", page)} />
-      </div>
+      </div>}
       {selectedFlow && <FlowInspector flow={selectedFlow} provenance={provenance} showPrimary={showPrimary}
         onClose={() => setSelection(null)} />}
     </>
@@ -218,7 +231,7 @@ function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
         <header className="replay-heading">
           <div><h2 id="replay-title"><Clock3 size={21} aria-hidden="true" /> Capture replay</h2><p>{results.filename}</p></div>
           <dl aria-label="Replay coverage">
-            <div><dt>Analyzed flows</dt><dd>{results.total_flows?.toLocaleString() ?? "Unavailable"}</dd></div>
+            <div><dt>{results.revision ? "Recorded flows" : "Analyzed flows"}</dt><dd>{results.total_flows?.toLocaleString() ?? "Unavailable"}</dd></div>
             <div><dt>Timed flows</dt><dd>{summary.timed_flows.toLocaleString()}</dd></div>
             <div><dt>Flows without a replay timestamp</dt><dd>{summary.untimed_flows.toLocaleString()}</dd></div>
           </dl>
@@ -228,6 +241,18 @@ function CaptureReplay({ results, apiBase, getAuthHeaders, investigation }) {
         {overview.data && <ReplayControls overview={overview.data} snapshot={snapshot?.window} index={index} speed={speed}
           direction={position.direction} playing={playing} onSpeed={setSpeed} onPlay={togglePlayback} onSeek={seek}
           failed={Boolean(request.error)} />}
+        {results.revision && results.analysis_manifest.evidence_revision.coverage.length > 0 && (
+          <details className="evidence-message">
+            <summary>Sensor coverage for this revision</summary>
+            <ul>
+              {results.analysis_manifest.evidence_revision.coverage.map((coverage) => (
+                <li key={`${coverage.source_id}:${coverage.start}`}>
+                  {coverage.source_id} · {coverage.state} · {utc(coverage.start)} to {utc(coverage.end)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {total > 0 && <nav className="replay-analysis-links" aria-label="Replay analysis tools">
           <a href="#replay-topology" onClick={pauseForInteraction}>Network topology</a>
           <a href="#replay-comparison" onClick={pauseForInteraction}>Compare replay windows</a>

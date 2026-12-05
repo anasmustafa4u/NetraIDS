@@ -1,0 +1,75 @@
+{
+  "api_sha256": "b8d246c387ba9c2418fec5a0562bc5479992bda12254d1b66903f02198a5705f",
+  "browser": {
+    "assets_sha256": {
+      "/assets/index-B1d3Zpe9.js": "4288c8d6289119a02b453d366552a530ece83e1c6dc890908414ef173699caf4",
+      "/assets/index-m_Qw5dhK.css": "72021a4848102d85dd9d15c39ec45db2e7fd8bc43d4aa5b16cfdd535ba0821a6"
+    },
+    "product": "Chrome/159.0.8154.58",
+    "replay_seek": {
+      "max_ms": 49.7,
+      "method": "Native ArrowLeft/ArrowRight keydown to synchronized timestamp, flow count and first flow plus two RAF callbacks",
+      "p50_ms": 48.9,
+      "p95_ms": 49.2,
+      "samples": 20,
+      "warmup_seeks": 4
+    },
+    "viewport": {
+      "device_pixel_ratio": 1,
+      "height": 900,
+      "reduced_motion": false,
+      "width": 1440
+    }
+  },
+  "capture_sha256": "74a08801c42c09a02628a3c87048802b99dbe47799d2ee6da62862f43c7956fa",
+  "collector_redaction_verified": true,
+  "delivery_attempts": 3,
+  "evidence_p95_ms": 1.912,
+  "evidence_samples": 20,
+  "export_sha256": "01d10d67f8c0ecf41ace8365d7be5882e8dabc7ae68e15ad5a60eb702cf74fd3",
+  "failure_metric_verified": true,
+  "machine": "arm64",
+  "models_sha256": {
+    "isolation_forest.joblib": "0ee8a190502cf6eda6d7eefcaf844882db0e596e3e0ee1a977230c2fe0cef8c3",
+    "random_forest.joblib": "6ae6f373c4ab1f8abcfda08562dbbb3c18d9262ec558775ffde13ee45a132caa"
+  },
+  "peak_api_rss_bytes": 291749888,
+  "phase25_recovery_regression": {
+    "complete_outcomes": 3,
+    "crash_points": [
+      "upload",
+      "analysis",
+      "publication"
+    ],
+    "environment": {
+      "architecture": "arm64",
+      "kernel": "25.5.0",
+      "platform": "Darwin",
+      "python": "3.13.3",
+      "uvicorn_workers": 1
+    },
+    "owner_isolation": true,
+    "reference_evidence": {
+      "csv_sha256": "0d689a915542077a94c457b4cbc83c73ed1ed9b8e45a87f0ea248864b9782a1c",
+      "replay_sha256": "00c95fb0ea34b48116a7f83b824448aaebc1afcad33c23a76ceaf073b398469b"
+    },
+    "retention_and_deletion": true
+  },
+  "previous_api_sha256": "a4b23d0fe186b7c160b564306f2d58a0e72add3839c7ddcae5e0738bb8d6bc16",
+  "previous_commit": "5fe5a0037e3380c24626d908dea5acdd0b474c4b",
+  "profile_schema_sha256": "16ea148218ca87dec3ccb6b6d89003a02b41c4b4ad78421e5a1d5af8ec1e9fd8",
+  "python": "3.13.3",
+  "queue_p95_bucket_upper_ms": 2000.0,
+  "queue_samples": 6,
+  "read_only_input_verified": true,
+  "restored_case_packages": 1,
+  "restored_completed_jobs": 2,
+  "restored_files": 29,
+  "restored_jobs": 3,
+  "source_flows": 10000,
+  "system": "Darwin",
+  "unique_findings": 500,
+  "upgrade_preserved_evidence": true,
+  "upstream_schema_sha256": "b1fde68699d2b0413843a4dd0c918983f74274410a2ffc08ceea316246e3053c",
+  "version": 1
+}

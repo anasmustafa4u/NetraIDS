@@ -16,7 +16,8 @@ function Signal({ name, headline, detail, tone }) {
   );
 }
 
-export default function FlowInspector({ flow, provenance, onClose, onTrace, showPrimary = typeof flow.is_primary_model_alert === "boolean" }) {
+export default function FlowInspector({ flow, provenance, onClose, onTrace, showPrimary = typeof flow.is_primary_model_alert === "boolean",
+  comparisonPair }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -40,7 +41,11 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
   const sharedExclusion = flow.shared_feature_exclusion;
   const durationUnitUnavailable = sharedExclusion?.startsWith("duration_unit_");
   const timestamp = observed(flow.timestamp);
-  const missingPacketCounts = flow.forward_packet_count == null || flow.backward_packet_count == null;
+  const revisionObservation = Boolean(flow.flow_ref);
+  const forwardPackets = revisionObservation ? flow.total_forward_packets : flow.forward_packet_count;
+  const backwardPackets = revisionObservation ? flow.total_backward_packets : flow.backward_packet_count;
+  const duration = revisionObservation ? flow.flow_duration : flow.flow_duration_us;
+  const missingPacketCounts = forwardPackets == null || backwardPackets == null;
   const showCoverageNote = timestamp === "Unavailable" || observed(flow.source_ip) === "Unavailable" ||
     observed(flow.destination_ip) === "Unavailable" || missingPacketCounts || imputed > 0 || sharedExclusion;
 
@@ -69,6 +74,16 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
             {explanation && <p>{explanation}</p>}
           </section>
         )}
+        {comparisonPair && (
+          <section aria-labelledby="flow-review-title">
+            <h3 id="flow-review-title">Compared decisions</h3>
+            <dl className="evidence-flow-facts">
+              <Fact label={comparisonPair.active} value={decisionLabel(flow.active_alert)} />
+              <Fact label={comparisonPair.challenger} value={decisionLabel(flow.challenger_alert)} />
+              <Fact label="Ground truth" value={flow.actual_class_for_evaluation ?? "Unlabeled"} />
+            </dl>
+          </section>
+        )}
         <section aria-labelledby="observed-flow-title">
           <h3 id="observed-flow-title">Observed flow</h3>
           <div className="evidence-endpoints">
@@ -79,15 +94,25 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
           <dl className="evidence-flow-facts">
             <Fact label="Capture timestamp (UTC)" value={flow.timestamp} />
             <Fact label="IP protocol" value={flow.protocol} />
-            <Fact label="Duration (µs)" value={durationUnitUnavailable ? null : flow.flow_duration_us?.toLocaleString()} />
-            <Fact label="Forward packets" value={flow.forward_packet_count?.toLocaleString()} />
-            <Fact label="Backward packets" value={flow.backward_packet_count?.toLocaleString()} />
-            {flow.actual_class_for_evaluation != null && <Fact label="Provided evaluation label" value={flow.actual_class_for_evaluation} />}
+            <Fact label="Duration (µs)" value={durationUnitUnavailable ? null : duration?.toLocaleString()} />
+            <Fact label="Forward packets" value={forwardPackets?.toLocaleString()} />
+            <Fact label="Backward packets" value={backwardPackets?.toLocaleString()} />
+            {!comparisonPair && flow.actual_class_for_evaluation != null &&
+              <Fact label="Provided evaluation label" value={flow.actual_class_for_evaluation} />}
           </dl>
         </section>
-        <section aria-labelledby="flow-signals-title">
-          <h3 id="flow-signals-title">Why this flow was shown</h3>
-          {flow.model_disagreement != null && (
+        {revisionObservation ? <section aria-labelledby="observation-provenance-title">
+          <h3 id="observation-provenance-title">Observation provenance</h3>
+          <dl className="evidence-flow-facts">
+            <Fact label="Sensor" value={flow.source_id} />
+            <Fact label="Available at (UTC)" value={flow.availability_time} />
+            <Fact label="Source segment SHA-256" value={flow.segment_sha256} />
+            <Fact label="Row in source segment" value={flow.segment_ordinal} />
+          </dl>
+          {flow.late && <p>This observation became available after the previous revision.</p>}
+        </section> : <section aria-labelledby="flow-signals-title">
+          <h3 id="flow-signals-title">{comparisonPair ? "Recorded detector signals" : "Why this flow was shown"}</h3>
+          {!comparisonPair && flow.model_disagreement != null && (
             <p className={`evidence-inspector-comparison ${flow.model_disagreement ? "has-disagreement" : ""}`}>
               {flow.model_disagreement
                 ? "Random Forest and the binary classifier disagree on attack versus benign."
@@ -110,7 +135,7 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
             <Signal name="Behavioral rules" headline={behaviors.length ? behaviors.join(" · ") : "No rule flag"}
               tone={behaviors.length ? "warn" : undefined} detail={reasons} />
           </div>
-        </section>
+        </section>}
         {showCoverageNote && (
           <section className="evidence-inspector-limits" aria-label="Data limitations">
             <h3>Data limits</h3>
@@ -125,4 +150,9 @@ export default function FlowInspector({ flow, provenance, onClose, onTrace, show
       </div>
     </dialog>
   );
+}
+
+function decisionLabel(alert) {
+  if (alert == null) return "Unscored";
+  return alert ? "Alert" : "No alert";
 }

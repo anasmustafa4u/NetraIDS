@@ -1,0 +1,2652 @@
+{
+  "calibration": {
+    "always_benign": {
+      "all_in_scope": {
+        "attack_recall": 0.0,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0,
+        "benign_rows": 456311,
+        "false_alerts": 0,
+        "missed_attacks": 2216,
+        "true_positives": 0
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1507,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1507,
+            "true_positives": 0
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0,
+            "benign_rows": 456311,
+            "false_alerts": 0,
+            "missed_attacks": 2216,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0,
+            "benign_rows": 456311,
+            "false_alerts": 0,
+            "missed_attacks": 2216,
+            "true_positives": 0
+          },
+          "scored_rows": 458527,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "0ffc26323eeb72d3fa8da0b81c93271f32a19b00717769dd2d76f6612a5cd2c2",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.0,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0,
+        "benign_rows": 456311,
+        "false_alerts": 0,
+        "missed_attacks": 2216,
+        "true_positives": 0
+      },
+      "scored_rows": 458527,
+      "total_rows": 458527
+    },
+    "cutoff_only": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458527,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "a95eefb7a8fdbb2c2d848d8e2e5997bf06466e062abcb4b3ff7018e7fae1a038",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458527,
+      "total_rows": 458527
+    },
+    "locked_boosted_trees": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458527,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "a95eefb7a8fdbb2c2d848d8e2e5997bf06466e062abcb4b3ff7018e7fae1a038",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458527,
+      "total_rows": 458527
+    },
+    "locked_logistic_regression": {
+      "all_in_scope": {
+        "attack_recall": 0.0,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009993184472870476,
+        "benign_rows": 456311,
+        "false_alerts": 456,
+        "missed_attacks": 2216,
+        "true_positives": 0
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1507,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1507,
+            "true_positives": 0
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009993184472870476,
+            "benign_rows": 456311,
+            "false_alerts": 456,
+            "missed_attacks": 2216,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009993184472870476,
+            "benign_rows": 456311,
+            "false_alerts": 456,
+            "missed_attacks": 2216,
+            "true_positives": 0
+          },
+          "scored_rows": 458527,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "61c2568c8ad99d28a722a282586cd1fe9afa7c8cf320a28ce59fb1b804f404a9",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.0,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009993184472870476,
+        "benign_rows": 456311,
+        "false_alerts": 456,
+        "missed_attacks": 2216,
+        "true_positives": 0
+      },
+      "scored_rows": 458527,
+      "total_rows": 458527
+    },
+    "missing_rates": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 0.9992541333443832,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 342
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009934885924262394,
+            "benign_rows": 455969,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458185,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 0.9992541333443832,
+      "decision_sha256": "767f128408173dbc23e3f01757f44545a359e19cdf0d6423aed690a26f9cce15",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 342
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009934885924262394,
+        "benign_rows": 455969,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458185,
+      "total_rows": 458527
+    },
+    "missing_rates_at_locked_cutoff": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009927439838180539,
+        "benign_rows": 456311,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009927439838180539,
+            "benign_rows": 456311,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 0.9992541333443832,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 342
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.0009934885924262394,
+            "benign_rows": 455969,
+            "false_alerts": 453,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458185,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 0.9992541333443832,
+      "decision_sha256": "767f128408173dbc23e3f01757f44545a359e19cdf0d6423aed690a26f9cce15",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 342
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.0009934885924262394,
+        "benign_rows": 455969,
+        "false_alerts": 453,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458185,
+      "total_rows": 458527
+    },
+    "outside_training_range": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.000990552495995056,
+        "benign_rows": 456311,
+        "false_alerts": 452,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.000990552495995056,
+            "benign_rows": 456311,
+            "false_alerts": 452,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 0.9999214877204614,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 36
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.000990630650375322,
+            "benign_rows": 456275,
+            "false_alerts": 452,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458491,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 0.9999214877204614,
+      "decision_sha256": "b0eeb6c1d7f920acc3b679bec37bf9d9b3d0175d471a74546e9e88a547dbd30b",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 36
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.000990630650375322,
+        "benign_rows": 456275,
+        "false_alerts": 452,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458491,
+      "total_rows": 458527
+    },
+    "outside_training_range_at_locked_cutoff": {
+      "all_in_scope": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.000990552495995056,
+        "benign_rows": 456311,
+        "false_alerts": 452,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "by_attack_family": {
+        "Infiltration": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 36,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 36,
+            "true_positives": 0
+          },
+          "scored_rows": 36,
+          "total_rows": 36
+        },
+        "Web Brute Force": {
+          "all_in_scope": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0013271400132714001,
+            "attack_rows": 1507,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1505,
+            "true_positives": 2
+          },
+          "scored_rows": 1507,
+          "total_rows": 1507
+        },
+        "Web SQL Injection": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 21,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 21,
+            "true_positives": 0
+          },
+          "scored_rows": 21,
+          "total_rows": 21
+        },
+        "Web XSS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 652,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 652,
+            "true_positives": 0
+          },
+          "scored_rows": 652,
+          "total_rows": 652
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-06": {
+          "all_in_scope": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.000990552495995056,
+            "benign_rows": 456311,
+            "false_alerts": 452,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "coverage": 0.9999214877204614,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 36
+          },
+          "scored_only": {
+            "attack_recall": 0.0009025270758122744,
+            "attack_rows": 2216,
+            "benign_false_alert_rate": 0.000990630650375322,
+            "benign_rows": 456275,
+            "false_alerts": 452,
+            "missed_attacks": 2214,
+            "true_positives": 2
+          },
+          "scored_rows": 458491,
+          "total_rows": 458527
+        }
+      },
+      "coverage": 0.9999214877204614,
+      "decision_sha256": "b0eeb6c1d7f920acc3b679bec37bf9d9b3d0175d471a74546e9e88a547dbd30b",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 36
+      },
+      "scored_only": {
+        "attack_recall": 0.0009025270758122744,
+        "attack_rows": 2216,
+        "benign_false_alert_rate": 0.000990630650375322,
+        "benign_rows": 456275,
+        "false_alerts": 452,
+        "missed_attacks": 2214,
+        "true_positives": 2
+      },
+      "scored_rows": 458491,
+      "total_rows": 458527
+    }
+  },
+  "development_test": {
+    "always_benign": {
+      "all_in_scope": {
+        "attack_recall": 0.0,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0,
+        "benign_rows": 413974,
+        "false_alerts": 0,
+        "missed_attacks": 288917,
+        "true_positives": 0
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 128027,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 128027,
+            "true_positives": 0
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158924,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158924,
+            "true_positives": 0
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0,
+            "benign_rows": 413974,
+            "false_alerts": 0,
+            "missed_attacks": 288917,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0,
+            "benign_rows": 413974,
+            "false_alerts": 0,
+            "missed_attacks": 288917,
+            "true_positives": 0
+          },
+          "scored_rows": 702891,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "9bf89cfae5b1fbdd7401ee0b6ffde5c5fb3b55195784818ae0c36659163f5e91",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.0,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0,
+        "benign_rows": 413974,
+        "false_alerts": 0,
+        "missed_attacks": 288917,
+        "true_positives": 0
+      },
+      "scored_rows": 702891,
+      "total_rows": 702891
+    },
+    "cutoff_only": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "scored_rows": 702891,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "782ded0d43d6a3c77a963c34328a7e9691a981cc489088b61548f8beaf2fe5ef",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "scored_rows": 702891,
+      "total_rows": 702891
+    },
+    "locked_boosted_trees": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "scored_rows": 702891,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "782ded0d43d6a3c77a963c34328a7e9691a981cc489088b61548f8beaf2fe5ef",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "scored_rows": 702891,
+      "total_rows": 702891
+    },
+    "locked_logistic_regression": {
+      "all_in_scope": {
+        "attack_recall": 0.07424623680849517,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0013986385618420482,
+        "benign_rows": 413974,
+        "false_alerts": 579,
+        "missed_attacks": 267466,
+        "true_positives": 21451
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.16744905371523194,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 106589,
+            "true_positives": 21438
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.16744905371523194,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 106589,
+            "true_positives": 21438
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 8.180010571090585e-05,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158911,
+            "true_positives": 13
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 8.180010571090585e-05,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158911,
+            "true_positives": 13
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.07424623680849517,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0013986385618420482,
+            "benign_rows": 413974,
+            "false_alerts": 579,
+            "missed_attacks": 267466,
+            "true_positives": 21451
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.07424623680849517,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0013986385618420482,
+            "benign_rows": 413974,
+            "false_alerts": 579,
+            "missed_attacks": 267466,
+            "true_positives": 21451
+          },
+          "scored_rows": 702891,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 1.0,
+      "decision_sha256": "5ddab03017dbe571115b8416a235c183cb67a012fef8f792cd1ef4fe0cd06242",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 0
+      },
+      "scored_only": {
+        "attack_recall": 0.07424623680849517,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0013986385618420482,
+        "benign_rows": 413974,
+        "false_alerts": 579,
+        "missed_attacks": 267466,
+        "true_positives": 21451
+      },
+      "scored_rows": 702891,
+      "total_rows": 702891
+    },
+    "missing_rates": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 0.9949135300101729,
+          "insufficient_evidence": {
+            "attack": 10,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1956,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1956,
+            "true_positives": 0
+          },
+          "scored_rows": 1956,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 0.9999843782952034,
+          "insufficient_evidence": {
+            "attack": 2,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.635618043350908,
+            "attack_rows": 128025,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46650,
+            "true_positives": 81375
+          },
+          "scored_rows": 128025,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 0.9992071682061866,
+          "insufficient_evidence": {
+            "attack": 126,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001026461290444464,
+            "attack_rows": 158798,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158635,
+            "true_positives": 163
+          },
+          "scored_rows": 158798,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 0.9992502393685507,
+          "insufficient_evidence": {
+            "attack": 138,
+            "benign": 389
+          },
+          "scored_only": {
+            "attack_recall": 0.282354326318742,
+            "attack_rows": 288779,
+            "benign_false_alert_rate": 0.0008656019923353119,
+            "benign_rows": 413585,
+            "false_alerts": 358,
+            "missed_attacks": 207241,
+            "true_positives": 81538
+          },
+          "scored_rows": 702364,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 0.9992502393685507,
+      "decision_sha256": "bdca3fea4539ee01e7f5c7df46c7e0d37dbd1119d5fe3df8efe62272e3bb763c",
+      "insufficient_evidence": {
+        "attack": 138,
+        "benign": 389
+      },
+      "scored_only": {
+        "attack_recall": 0.282354326318742,
+        "attack_rows": 288779,
+        "benign_false_alert_rate": 0.0008656019923353119,
+        "benign_rows": 413585,
+        "false_alerts": 358,
+        "missed_attacks": 207241,
+        "true_positives": 81538
+      },
+      "scored_rows": 702364,
+      "total_rows": 702891
+    },
+    "missing_rates_at_locked_cutoff": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 0.9949135300101729,
+          "insufficient_evidence": {
+            "attack": 10,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1956,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1956,
+            "true_positives": 0
+          },
+          "scored_rows": 1956,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 0.9999843782952034,
+          "insufficient_evidence": {
+            "attack": 2,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.635618043350908,
+            "attack_rows": 128025,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46650,
+            "true_positives": 81375
+          },
+          "scored_rows": 128025,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 0.9992071682061866,
+          "insufficient_evidence": {
+            "attack": 126,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001026461290444464,
+            "attack_rows": 158798,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158635,
+            "true_positives": 163
+          },
+          "scored_rows": 158798,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 0.9992502393685507,
+          "insufficient_evidence": {
+            "attack": 138,
+            "benign": 389
+          },
+          "scored_only": {
+            "attack_recall": 0.282354326318742,
+            "attack_rows": 288779,
+            "benign_false_alert_rate": 0.0008656019923353119,
+            "benign_rows": 413585,
+            "false_alerts": 358,
+            "missed_attacks": 207241,
+            "true_positives": 81538
+          },
+          "scored_rows": 702364,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 0.9992502393685507,
+      "decision_sha256": "bdca3fea4539ee01e7f5c7df46c7e0d37dbd1119d5fe3df8efe62272e3bb763c",
+      "insufficient_evidence": {
+        "attack": 138,
+        "benign": 389
+      },
+      "scored_only": {
+        "attack_recall": 0.282354326318742,
+        "attack_rows": 288779,
+        "benign_false_alert_rate": 0.0008656019923353119,
+        "benign_rows": 413585,
+        "false_alerts": 358,
+        "missed_attacks": 207241,
+        "true_positives": 81538
+      },
+      "scored_rows": 702364,
+      "total_rows": 702891
+    },
+    "outside_training_range": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 0.9999530510420535,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 33
+          },
+          "scored_only": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.000864857552163231,
+            "benign_rows": 413941,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "scored_rows": 702858,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 0.9999530510420535,
+      "decision_sha256": "73b040a37821c50351cd0b34049433911688fb4bf1f25e758cabd5a6998549bc",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 33
+      },
+      "scored_only": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.000864857552163231,
+        "benign_rows": 413941,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "scored_rows": 702858,
+      "total_rows": 702891
+    },
+    "outside_training_range_at_locked_cutoff": {
+      "all_in_scope": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.0008647886099126998,
+        "benign_rows": 413974,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "by_attack_family": {
+        "Bot": {
+          "all_in_scope": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.0,
+            "attack_rows": 1966,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 1966,
+            "true_positives": 0
+          },
+          "scored_rows": 1966,
+          "total_rows": 1966
+        },
+        "DDoS": {
+          "all_in_scope": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.6356081139134714,
+            "attack_rows": 128027,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 46652,
+            "true_positives": 81375
+          },
+          "scored_rows": 128027,
+          "total_rows": 128027
+        },
+        "PortScan": {
+          "all_in_scope": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "coverage": 1.0,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 0
+          },
+          "scored_only": {
+            "attack_recall": 0.001025647479298281,
+            "attack_rows": 158924,
+            "benign_false_alert_rate": null,
+            "benign_rows": 0,
+            "false_alerts": 0,
+            "missed_attacks": 158761,
+            "true_positives": 163
+          },
+          "scored_rows": 158924,
+          "total_rows": 158924
+        }
+      },
+      "by_recording_group": {
+        "cic-ids2017/2017-07-07": {
+          "all_in_scope": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.0008647886099126998,
+            "benign_rows": 413974,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "coverage": 0.9999530510420535,
+          "insufficient_evidence": {
+            "attack": 0,
+            "benign": 33
+          },
+          "scored_only": {
+            "attack_recall": 0.2822194609524535,
+            "attack_rows": 288917,
+            "benign_false_alert_rate": 0.000864857552163231,
+            "benign_rows": 413941,
+            "false_alerts": 358,
+            "missed_attacks": 207379,
+            "true_positives": 81538
+          },
+          "scored_rows": 702858,
+          "total_rows": 702891
+        }
+      },
+      "coverage": 0.9999530510420535,
+      "decision_sha256": "73b040a37821c50351cd0b34049433911688fb4bf1f25e758cabd5a6998549bc",
+      "insufficient_evidence": {
+        "attack": 0,
+        "benign": 33
+      },
+      "scored_only": {
+        "attack_recall": 0.2822194609524535,
+        "attack_rows": 288917,
+        "benign_false_alert_rate": 0.000864857552163231,
+        "benign_rows": 413941,
+        "false_alerts": 358,
+        "missed_attacks": 207379,
+        "true_positives": 81538
+      },
+      "scored_rows": 702858,
+      "total_rows": 702891
+    }
+  },
+  "group_uncertainty": {
+    "requirements": {
+      "draws": 10000,
+      "interval": [
+        0.025,
+        0.975
+      ],
+      "minimum_attack_bearing_groups": 5,
+      "minimum_benign_bearing_groups": 5,
+      "minimum_groups": 10,
+      "minimum_valid_draw_share": 0.95,
+      "seed": 409,
+      "sparse_policy": "Metrics with zero class support are unavailable. A degenerate interval or insufficient independent group support yields descriptive results only.",
+      "unit": "Original independently recorded capture group within each testbed. Preserve one-class groups and use identical resampled groups for candidate and comparator."
+    },
+    "status": "unavailable_insufficient_recording_groups"
+  },
+  "implementation_sha256": {
+    "candidate_models.py": "5fe61d705dc299adedbb00a7e42e16032514c57f669b3a0a378d13325a25a6ec",
+    "development_policy_selection.py": "60b8d6d322ee9f40b61a515a53c32d04fb7c4223f5a37d4f653f0d4c4afb6799",
+    "heldout_evaluation.py": "0f547d4d91b3e3bb44a22cb60f767c686db2037a8d2ebe97a12ac4383009c6af",
+    "select_operating_points.py": "252f3dc2f7447a7964ff0e8ac8aa3d0df7b11f272d6184fb0952dd511d933aa6",
+    "train_candidates.py": "4ac873af24a59861ece8eb46a30ed386a4ca40938d6cb067b58306124d7b55b0"
+  },
+  "independent_rows_scored": 0,
+  "inputs": {
+    "candidate_receipt_sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196",
+    "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+    "corpus_sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a",
+    "locked_selection_sha256": "517d9242e2554fa95547cda6cfb9696aaae9a76d82e203197bd41817fdb42911",
+    "protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5"
+  },
+  "locked_calibration": {
+    "cutoffs": {
+      "cutoff_only": {
+        "boundary_benign_ties": 6,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.4684037104774665
+      },
+      "locked_boosted_trees": {
+        "boundary_benign_ties": 6,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.4684037104774665
+      },
+      "locked_logistic_regression": {
+        "boundary_benign_ties": 1,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.7933466418344581
+      },
+      "missing_rates": {
+        "boundary_benign_ties": 6,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.4684037104774665
+      },
+      "outside_training_range": {
+        "boundary_benign_ties": 6,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.4684037104774665
+      }
+    },
+    "model_sha256": {
+      "boosted_trees": "d439832cfe2a456042ac518409007ce9cbe6854c1a7056cf222161ffb25ac93e",
+      "logistic_regression": "0ba6468df2004a6b2413c9cd05ae8a5502ecbcff0efd07a0cbde1f0325218014"
+    },
+    "nominee": null,
+    "plan_sha256": "6f890d9f8ca8c0ec03049aabc1d05f8f7963c90a9179f25a873899c83bb7f593",
+    "ranking": [
+      "outside_training_range",
+      "cutoff_only",
+      "missing_rates"
+    ],
+    "training_ranges": {
+      "backward_packets": [
+        0.0,
+        291922.0
+      ],
+      "backward_payload_bytes": [
+        0.0,
+        655453030.0
+      ],
+      "flow_duration_us": [
+        0.0,
+        119999998.0
+      ],
+      "forward_packets": [
+        1.0,
+        219759.0
+      ],
+      "forward_payload_bytes": [
+        0.0,
+        9789747.0
+      ],
+      "packets_per_second": [
+        0.01670171131078638,
+        3000000.0
+      ],
+      "payload_bytes_per_second": [
+        0.0,
+        2065000000.0
+      ]
+    }
+  },
+  "locked_calibration_sha256": "574b65e2d5601305681287bb591133b0d23aa85a64391df144e7f0e6e7d56cfa",
+  "populations": {
+    "calibration": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 456311,
+          "Infiltration": 36,
+          "Web Brute Force": 1507,
+          "Web SQL Injection": 21,
+          "Web XSS": 652
+        }
+      },
+      "filename": "calibration.csv",
+      "recording_groups": [
+        "cic-ids2017/2017-07-06"
+      ],
+      "rows": 458527,
+      "sha256": "b4676e25af986b7b031b39481b54e6332baae4f2eb8a05332cd64192562334bf",
+      "size_bytes": 99735849
+    },
+    "development_test": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 413974,
+          "Bot": 1966,
+          "DDoS": 128027,
+          "PortScan": 158924
+        }
+      },
+      "filename": "development_test.csv",
+      "recording_groups": [
+        "cic-ids2017/2017-07-07"
+      ],
+      "rows": 702891,
+      "sha256": "52ba15d1361c739cceb8125c739a1d4cf3786b94c926b7caf6eff3242da0d5cc",
+      "size_bytes": 147069821
+    },
+    "train": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 623000,
+          "DoS GoldenEye": 6707,
+          "DoS Hulk": 108835,
+          "DoS Slowhttptest": 3404,
+          "DoS Slowloris": 3199,
+          "FTP Brute Force": 2773,
+          "Heartbleed": 8,
+          "SSH Brute Force": 2074
+        },
+        "cse-cic-ids2018-aws-flow-csv": {
+          "BENIGN": 115000,
+          "Infiltration": 35000
+        }
+      },
+      "filename": "train.csv",
+      "recording_groups": [
+        "cic-ids2017/2017-07-03",
+        "cic-ids2017/2017-07-04",
+        "cic-ids2017/2017-07-05",
+        "cse-cic-ids2018/2018-03-01"
+      ],
+      "rows": 900000,
+      "sha256": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67",
+      "size_bytes": 186250870
+    }
+  },
+  "runtime": {
+    "architecture": "arm64",
+    "os": "Darwin",
+    "packages": {
+      "joblib": "1.6.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.13.3"
+  },
+  "schema_version": 1,
+  "scope": "recording_separated_development",
+  "selection_status": "no_nominee",
+  "version": "netraids-phase31-selection-v1"
+}

@@ -36,6 +36,8 @@ The three CIC collections share extraction conventions and aspects of lab method
 
 The confirmatory corpus remains sealed for model development. Inspections needed to qualify a source should be limited to its published schema, capture metadata, and source fingerprints. Final scoring and any alternate representation must follow the Phase 18 protocol. Keep identifiers, file names, recording groups, and label-derived fields in provenance rather than model inputs.
 
+The separate Phase 30 review records exact verified file identities where available, the current decisions, and what evidence each pending testbed needs before admission. [Independent admission report](phase30-admission.md)
+
 ## Deferred representations
 
 - **NF-UQ-NIDS-v2** publishes 75,987,976 flows with 43 NetFlow features. The merged file contains the same recording families as its four source datasets. Use it only for a separately specified NetFlow study with family-aware partitions. [Publisher catalog](https://staff.itee.uq.edu.au/marius/NIDS_datasets/) · [Versioned record](https://researchdata.edu.au/nf-uq-nids-v2/3370545)

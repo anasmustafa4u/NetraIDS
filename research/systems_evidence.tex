@@ -1,0 +1,13 @@
+\begin{tabular}{@{}p{0.19\linewidth}p{0.35\linewidth}p{0.38\linewidth}@{}}
+\toprule
+Property & Workload and check & Observed outcome \\
+\midrule
+\raggedright Exact replay and incident trace & \raggedright Pinned 4,096-flow CSV and 650-flow benign PCAP, compared with the frozen build and revisited in Chrome. & \raggedright Both retained three windows. First-window evidence digests and first-incident membership matched. The trace recovered flow 75 on replay page 4 and flow 121 on page 7, respectively. \tabularnewline
+\addlinespace
+\raggedright Crash recovery and admission & \raggedright Abrupt process termination during transfer, analysis, and publication. Separate 100,000-flow synthetic test with one worker. & \raggedright Each job recovered one result with matching replay and CSV digests. Synthetic completion took 6.547~s with 452.8~MiB peak worker RSS. Admission rejected the third reservation per owner and the sixth globally. \tabularnewline
+\addlinespace
+\raggedright Collaborative revision & \raggedright Two private Chrome profiles on the benign PCAP plus an API test with simultaneous edits from the same revision. & \raggedright Both profiles reopened the case after restart, and the reviewer reopened the pinned flow. One concurrent save succeeded and one returned a conflict. Revocation removed the reviewer's access. \tabularnewline
+\addlinespace
+\raggedright Topology and coverage & \raggedright 51-flow synthetic CSV with missing addresses and timestamps, plus the benign PCAP. & \raggedright Chrome matched graph and table counts and restored the second evidence page of a 21-flow edge after seeking away. The PCAP's first minute had 216 mapped flows and 70 directed pairs. All eight connections on its first page matched their source rows. \tabularnewline
+\bottomrule
+\end{tabular}

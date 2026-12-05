@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": "netraids-phase32-locked-evaluation-v1",
+  "registered_at": "2026-12-04T23:24:40+05:30",
+  "inputs": {
+    "admission": {
+      "filename": "phase30-admission-v1.reference.json",
+      "sha256": "bae5d8e6c5ff203f13d122dfa0cf03afd7535171a06fef1cccd61681ad5e2c23"
+    },
+    "selection": {
+      "filename": "phase31-selection-v1.reference.json",
+      "sha256": "0c7b2c55a73e040307953cab719aa0bd3189a3ecd52d28c56eb94a041a398292"
+    },
+    "protocol": {
+      "filename": "evaluation-protocol-v1.json",
+      "sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5"
+    },
+    "contract": {
+      "filename": "shared-flow-contract-v1.json",
+      "sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d"
+    },
+    "candidates": {
+      "filename": "model-candidates-v1.reference.json",
+      "sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196"
+    }
+  },
+  "population": "All admitted labeled flows from the registered primary testbed, including policy abstentions in the denominators for recall and false-alert rate.",
+  "decision_rule": "Apply the exact nominated Phase 31 gate and strict locked threshold without recalibration. Treat abstention as no alert for population confusion counts and retain separate counts by class.",
+  "qualification": "Use the registered original-recording bootstrap and observed-rate and interval bounds from evaluation-protocol-v1."
+}

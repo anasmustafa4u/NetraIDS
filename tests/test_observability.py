@@ -181,6 +181,8 @@ class JobObservabilityTests(unittest.TestCase):
                 metrics = RequestObservability().prometheus(snapshot, detector_ready=True)
                 self.assertIn("netra_detector_ready 1\n", metrics)
                 self.assertIn("netra_analysis_capacity 2\n", metrics)
+                self.assertIn('netra_analysis_queue_delay_seconds_bucket{le="+Inf"} 2\n', metrics)
+                self.assertIn("netra_analysis_queue_delay_seconds_count 2\n", metrics)
                 for state in ("completed", "failed", "canceled"):
                     self.assertIn(f'netra_analysis_outcomes_total{{state="{state}"}} 1\n', metrics)
                 for sensitive_value in (token, first, second, third, "private-capture.csv"):

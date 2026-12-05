@@ -246,7 +246,7 @@ function LifecycleChange({ registry, busy, onChange }) {
   );
 }
 
-export default function ModelLifecycleWorkspace({ apiBase, results, readResponse }) {
+export default function ModelLifecycleWorkspace({ apiBase, results, readResponse, getAuthHeaders, onOpenCasebook }) {
   const status = useEvidencePage(`${apiBase}/models/lifecycle/status`, undefined, true);
   const [token, setToken] = useState("");
   const [registry, setRegistry] = useState(null);
@@ -354,7 +354,7 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
         </section>
       )}
       <QualifiedServingPanel apiBase={apiBase} token={token} operatorTokenConfigured={status.data?.operator_token_required}
-        results={results} readResponse={readResponse} />
+        results={results} readResponse={readResponse} getAuthHeaders={getAuthHeaders} onOpenCasebook={onOpenCasebook} />
     </div>
   );
 }

@@ -1,0 +1,23 @@
+{
+  "schema": "netraids-phase37-baseline-v1",
+  "phase36_archive_sha256": "5294dee0f2fa6f6f96dd9cc8d33050827ee7f6483909b50e6e1f44d408831321",
+  "phase35_workload_sha256": "74a08801c42c09a02628a3c87048802b99dbe47799d2ee6da62862f43c7956fa",
+  "flows": 10000,
+  "windows": 100,
+  "ingest_warmup_jobs": 1,
+  "ingest_jobs": 6,
+  "job_poll_interval_ms": 20,
+  "query_warmup_requests": 4,
+  "query_requests": 20,
+  "flow_page_rows": 100,
+  "replay_query": "flow_limit=25&event_limit=5&incident_limit=5",
+  "keyboard_warmup_seeks": 4,
+  "keyboard_seeks": 20,
+  "keyboard_target_p95_ms": 60,
+  "browser_viewport": {
+    "width": 1440,
+    "height": 900,
+    "device_pixel_ratio": 1,
+    "reduced_motion": false
+  }
+}

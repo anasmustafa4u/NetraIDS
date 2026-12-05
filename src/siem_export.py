@@ -19,10 +19,19 @@ import stat
 import tempfile
 import time
 
+from .analysis_job_store import _sync_directory
+
 
 _SCHEMA_VERSION = 1
 _EVENT_TYPE = "netra.incident"
+OCSF_PROFILE = "ocsf-1.4.0-netraids-v1"
+LEGACY_PROFILE = "netra-v1"
 _KINDS = frozenset({"behavioral", "model_window", "single_flow"})
+_FINDING_TITLES = {
+    "behavioral": "NetraIDS behavioral detection",
+    "model_window": "NetraIDS endpoint activity detection",
+    "single_flow": "NetraIDS flow detection",
+}
 _SIGNALS = ("known", "binary", "anomaly", "source", "multiport", "target", "primary")
 _HEX_SHA256 = re.compile(r"[a-fA-F0-9]{64}")
 _MAX_ATTEMPTS = 3
@@ -44,6 +53,7 @@ class SiemExport:
     export_id: str
     record_count: int
     content: bytes
+    untimed_count: int = 0
 
 
 def _digest_bytes(value):
@@ -95,15 +105,33 @@ def _record(namespace, sequence, body):
     minute = _utc_minute(incident.get("window_start")) or _utc_minute(incident.get("first_seen"))
     if minute is not None:
         record["window_start"] = minute
-    return (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    return record
 
 
-def build_siem_export(path, *, capture_sha256, policy_sha256):
+def _detection_finding(record):
+    minute = record["window_start"]
+    return {
+        "category_uid": 2, "class_uid": 2004, "activity_id": 1, "type_uid": 200401,
+        "severity_id": 0,
+        "time": int(datetime.fromisoformat(minute[:-1] + "+00:00").timestamp()) * 1000,
+        "metadata": {"version": "1.4.0", "product": {"name": "NetraIDS", "vendor_name": "NetraIDS"}},
+        "finding_info": {"uid": record["event_id"], "title": _FINDING_TITLES[record["kind"]]},
+        "unmapped": {"netraids": {
+            "profile": OCSF_PROFILE, "kind": record["kind"], "flow_count": record["flow_count"],
+            "signals": record["signals"],
+        }},
+    }
+
+
+def build_siem_export(path, *, capture_sha256, policy_sha256, profile=LEGACY_PROFILE):
     """Build deterministic JSON Lines from immutable summaries in analysis order."""
     namespace = b"netra-siem-incident-v1\x00" + _digest_bytes(capture_sha256) + _digest_bytes(policy_sha256)
     path = Path(path).resolve()
     content = bytearray()
     record_count = 0
+    untimed_count = 0
+    if profile not in (LEGACY_PROFILE, OCSF_PROFILE):
+        raise SiemExportError(422, "Unknown SIEM export profile.")
     try:
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db, db:
             db.execute("BEGIN")
@@ -111,13 +139,19 @@ def build_siem_export(path, *, capture_sha256, policy_sha256):
             if exists is None:
                 raise SiemExportError(409, "Analyze this capture again to generate exportable incidents.")
             for sequence, body in db.execute("SELECT sequence, summary FROM incidents ORDER BY sequence"):
-                content.extend(_record(namespace, sequence, body))
+                record = _record(namespace, sequence, body)
+                if profile == OCSF_PROFILE:
+                    if "window_start" not in record:
+                        untimed_count += 1
+                        continue
+                    record = _detection_finding(record)
+                content.extend((json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8"))
                 record_count += 1
     except sqlite3.Error as exc:
         if not path.is_file():
             raise SiemExportError(404, "Analysis evidence is unavailable.") from exc
         raise SiemExportError(409, "The saved incident evidence could not be read for SIEM export.") from exc
-    return SiemExport(hashlib.sha256(content).hexdigest(), record_count, bytes(content))
+    return SiemExport(hashlib.sha256(content).hexdigest(), record_count, bytes(content), untimed_count)
 
 
 def _check_duplicate(target, export):
@@ -197,6 +231,8 @@ def publish_siem_export(root, export):
     for attempt in range(_MAX_ATTEMPTS):
         try:
             status = _publish_once(root, target, export)
+            if os.name == "posix":
+                _sync_directory(root)
             return {**receipt, "status": status, "filename": filename}
         except OSError as exc:
             if exc.errno not in _TRANSIENT_ERRORS or attempt + 1 == _MAX_ATTEMPTS:

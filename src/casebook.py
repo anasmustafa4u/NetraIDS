@@ -166,12 +166,14 @@ class Casebook:
             row = self._access(db, actor, case_id)
             return _public_case(row), row["owner_id"]
 
-    def export_revision(self, actor, case_id, revision):
+    def export_revision(self, actor, case_id, revision, *, current_only=False):
         """Read the owner's immutable revision without selecting analyst prose."""
         with self._transaction() as db:
             case = self._access(db, actor, case_id)
             if case["role"] != "owner":
                 raise CasebookError(403, "Only the case owner can export an evidence package.")
+            if current_only and case["revision"] != revision:
+                raise CasebookError(409, "The comparison case changed. Review its current revision.")
             row = db.execute("""
                 SELECT revision, decision, pins, changed_at
                 FROM case_revisions WHERE case_id = ? AND revision = ?

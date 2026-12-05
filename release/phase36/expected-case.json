@@ -1,0 +1,89 @@
+{
+  "case_archive_sha256": "019e5cb5186f79c40b7422a307befb2dd0145b055e4e4bc06c37d0bf5a59f913",
+  "case_manifest_sha256": "cb8ee8d5fde3c581b8b6fca05a91c14d13883b1eeae8a6bf5e34d122d8d069b8",
+  "completed_capture_rows": 8,
+  "expected_evidence": {
+    "capture": {
+      "format": "csv",
+      "sha256": "38eb1285c87584df17cc7cf546f588a05c056d2e10e01f6bbbbee04688208edc",
+      "total_flows": 8
+    },
+    "case": {
+      "decision": "confirmed",
+      "revision": 1
+    },
+    "findings": [
+      {
+        "flow_number": 1,
+        "id": "flow-1",
+        "kind": "flow",
+        "signals": [
+          "known",
+          "anomaly"
+        ]
+      },
+      {
+        "flow_number": 3,
+        "id": "flow-2",
+        "kind": "flow",
+        "signals": [
+          "known",
+          "anomaly"
+        ]
+      },
+      {
+        "flow_count": 2,
+        "grouping_reason": "Flagged flows share a directed endpoint pair within one UTC minute.",
+        "id": "incident-1",
+        "incident_kind": "model_window",
+        "kind": "incident",
+        "signals": {
+          "anomaly": 2,
+          "known": 2
+        },
+        "window_start": "2025-01-01T12:00:00Z"
+      },
+      {
+        "end": "2025-01-01T12:01:00Z",
+        "event_count": 0,
+        "flagged_flow_count": 2,
+        "flow_count": 2,
+        "id": "window-1",
+        "incident_count": 1,
+        "index": 0,
+        "kind": "replay_window",
+        "start": "2025-01-01T12:00:00Z"
+      },
+      {
+        "end": "2025-01-01T12:02:00Z",
+        "event_count": 0,
+        "flagged_flow_count": 2,
+        "flow_count": 3,
+        "id": "window-2",
+        "incident_count": 1,
+        "index": 1,
+        "kind": "replay_window",
+        "start": "2025-01-01T12:01:00Z"
+      }
+    ],
+    "models": {
+      "isolation_forest": {
+        "feature_schema_sha256": "9cfe8ad5e2ce94a190d0baa03610064fc0232a28fe820c72b7d297df5113ffd9",
+        "sha256": "0ee8a190502cf6eda6d7eefcaf844882db0e596e3e0ee1a977230c2fe0cef8c3"
+      },
+      "random_forest": {
+        "feature_schema_sha256": "9cfe8ad5e2ce94a190d0baa03610064fc0232a28fe820c72b7d297df5113ffd9",
+        "sha256": "6ae6f373c4ab1f8abcfda08562dbbb3c18d9262ec558775ffde13ee45a132caa"
+      }
+    },
+    "policy": {
+      "sha256": "0bbde2407107f69833ab5c885429027bc7470a09d8e2f0b02ee94d660e31bc16",
+      "version": "netra-detection-policy-v1"
+    },
+    "redaction_profile": "shareable-v1",
+    "schema_version": 1
+  },
+  "incident_count": 5,
+  "replay_windows": 3,
+  "schema": "netraids-phase36-demo-v1"
+}

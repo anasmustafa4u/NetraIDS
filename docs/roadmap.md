@@ -4,6 +4,8 @@ Use the phase history to trace a regression to the feature, code, and check that
 
 [Next implementation roadmap, Phases 24–36](#phases-24-to-36-roadmap)
 
+[Final-year engineering extension, Phases 37–48](phase37-48-roadmap.md)
+
 ## Phases 1–12 implementation history
 
 | Phase | What shipped | Where to check if it breaks |
@@ -94,7 +96,7 @@ Use a labeled compatible CSV to investigate measured accuracy and a PCAP to inve
 
 ## Phases 24 to 36 roadmap
 
-Phases 24–28 are complete. Phases 29–36 are planned. Use the Phase 23 snapshot as the comparison baseline. By Phase 36, an analyst should be able to open an authorized capture, follow a finding to the records that support it, pause and resume a case, and share a redacted report that another reviewer can verify. The research track asks which models transfer to a different recording environment at a fixed cost in false alerts. [Phase 23 release and receipts](../release/phase23/README.md) · [Research evidence ledger](../research/README.md#evidence-ledger)
+Phases 24–35 cover investigation, evaluation, controlled rollout, and a local operator pilot. Phase 36 packages the reproducible release and verifies the shared analyst workflows against the Phase 23 snapshot. Human analyst sessions remain pending. The research track asks which models transfer to a different recording environment at a fixed cost in false alerts. [Phase 36 release](../release/phase36/README.md) · [Phase 23 baseline](../release/phase23/README.md) · [Research evidence ledger](../research/README.md#evidence-ledger)
 
 Phases 24–28 build the investigation workflow. Phases 29–32 qualify the data and test a locked detection method. Phases 33–36 turn the evidence into analyst controls, a controlled release process, and a reproducible evaluation. Start reviewing dataset access, reuse terms, and recording provenance during Phase 24 because data availability is a dependency for Phase 32. The product and release checks can proceed using authorized fixtures if the independent study remains inconclusive.
 
@@ -162,11 +164,15 @@ Chrome 159 on arm64 macOS exercised the quality view, replay, and both model com
 
 ### Phase 30 — Independent dataset admission
 
+**Complete with no admission.** The reviewed shortlist has two pending candidates and two exclusions. Exact digests verified the HIKARI archive and CSV without establishing feature parity or original class-bearing group support. The audit also detected the previously evaluated ASEADOS-SDN-IoT file and recording family. Zero independent flows were scored. [Admission report and acquisition path](phase30-admission.md)
+
 **Build.** Assemble a reviewed shortlist of authorized independent captures. For each source, record reuse terms, exact file hashes, label definitions, compatible feature measurements, original recording groups, and overlap checks against known development data. Have a reviewer record the admission decision. Keep independent model scores sealed during model and threshold selection.
 
 **Acceptance.** Produce a reproducible admission report with verified identities, disjoint recording groups, feature parity checks, and enough class-bearing groups for the preregistered analysis. Sources with missing provenance remain excluded or pending. If no source qualifies, document the blocker and the next acquisition or collaboration path. [Dataset inventory](dataset-inventory.md) · [Prior external outcome](phase19-evaluation.md#independent-admission-and-rc1)
 
 ### Phase 31 — Model selection under changing traffic
+
+**Complete with no nominee.** The cutoff-only, missing-rate, and training-range policies shared one 900,000-flow fit and the same recorded evaluation populations. The best calibration result detected two of 2,216 attacks. On the 702,891-flow development day, both gates retained the locked policy's 81,538 attack alerts and 358 benign alerts while abstaining on 527 and 33 flows, respectively. [Plan, results, and reproduction](phase31-selection.md)
 
 **Build.** On development data, test whether alert quality improves when the detector accounts for missing evidence or unfamiliar feature ranges. Compare a calibrated candidate and an explicit “insufficient evidence” outcome against the current decisions and simple baselines. Hold the training row budget and evaluation population constant when testing the effect of one change. Fit and select with recording-separated data. Publish the risk budget, candidate selection rule, and planned uncertainty analysis before accessing independent scores.
 
@@ -174,36 +180,76 @@ Chrome 159 on arm64 macOS exercised the quality view, replay, and both model com
 
 ### Phase 32 — Locked independent evaluation
 
+**Complete with an inconclusive outcome.** The locked runner verified the admission, selection, protocol, and feature contract receipts. The registered testbed remained pending and calibration supplied no nominee, so the run recorded zero independent flows scored and unavailable confusion counts and group intervals. The synthetic confirmation tests exercise strict thresholds and observed-rate and interval qualification. [Evaluation and reproduction](phase32-evaluation.md)
+
 **Build.** Apply the frozen candidate, feature contract, and cutoff to the admitted independent corpus. Save recording-level confusion counts and uncertainty intervals. Record the identities of the data, model, and scoring code. Use the existing qualification criteria or a versioned protocol registered before independent scoring.
 
 **Acceptance.** A second reviewer can verify the run against the locked inputs and reproduce the aggregate tables. Under the existing protocol, promotion requires observed attack recall of at least 10% and benign false alerts of at most 0.1%, with the relevant 95% recording-group interval bounds also meeting those limits. The current minimum support is ten independent groups, with at least five groups bearing the relevant class for each interval. Record an inconclusive outcome if admission, nomination, or group support is insufficient. [Independent confirmation procedure](phase19-evaluation.md#confirm-a-qualified-nominee-on-independent-data) · [Serving qualification](qualified-serving.md)
 
 ### Phase 33 — Model disagreement and alert-budget review
 
+**Complete.** Evaluation compares the detector decisions saved with each capture. Reviewers can open the four decision categories and inspect the original flow rows, with unlabeled and unscored coverage reported separately. An approved development capture can preview a challenger cutoff over the same labeled pairs with finite scores. [Operator guide](operator-guide.md#review-model-disagreements-and-the-alert-budget)
+
 **Build.** Add an Evaluation view that compares two detectors or fixed policies on the same eligible flows. Show the four categories of both alert, active only, challenger only, and neither. Make each category open its supporting rows. On permitted labeled development data, let a reviewer explore how an alert cutoff changes missed attacks and false alerts per 10,000 benign flows. Record the evaluated population and mark unavailable measures.
 
 **Acceptance.** The four counts add up to the scored population on a fixture with known disagreements. Each category returns the expected flow IDs and distinguishes unlabeled and unscored records. Exploring a cutoff leaves the saved production policy, prior decisions, and locked independent evaluation receipts intact.
 
+**Evidence.** An eight-flow fixture produced six paired decisions, with category counts of 1, 1, 2, and 2. The five labeled pairs with finite challenger scores contained two benign and three attack flows. A strict cutoff of 0.8 reduced the saved false-alert count from one to zero and left two attacks missed. At 0.3, the fixture missed zero attacks and produced one false alert. The tests checked the original flow numbers, exact-digest authorization, and stable evidence, decision report, and locked-receipt contents after preview and durable restart. [API fixture](../tests/test_evaluation_review_api.py) · [Decision and cutoff fixtures](../tests/test_evaluation_review.py)
+
+The production dashboard in Chrome 159 at 390 × 844 with reduced motion exercised the four categories, the inspector, and both cutoff previews by keyboard. An upload with the same flow rows and a different file digest had no preview control. The approved CSV and served Evaluation review JavaScript had SHA-256 prefixes `33f2f7a9b7e0` and `b055bfde0adc`.
+
 ### Phase 34 — Controlled model rollout and rollback
+
+**Complete.** A qualified candidate can progress from shadow to 10%, 50%, and full exposure after a confirmed comparison case at each serving revision. Serving history retains the case and policy fingerprints, independent qualification, and paired flow and workload counts. Rollback restores the previous detector for new captures. [Operator workflow](qualified-serving.md#stage-and-roll-back-a-qualified-release)
 
 **Build.** Extend the existing shadow and promotion workflow with paired comparison cases, a reviewed change record, staged exposure for qualified releases, and a rollback drill. Keep the current policy available for immediate recovery. Track flow disagreement, incident count changes, and review workload alongside statistical qualification.
 
 **Acceptance.** A synthetic qualified bundle exercises the complete rollout and rollback path. A bundle with missing or insufficient independent evidence is denied. A rollback restores the previous model and policy for new jobs. A case created before the change keeps its original decision record and fingerprints. [Existing deployment and promotion rules](qualified-serving.md)
 
+**Evidence.** The three-flow paired fixture recorded three disagreements. The baseline produced one incident and one incident-linked flow. The candidate produced two incidents and two incident-linked flows. Managed-job tests exercised buckets on both sides of the staged thresholds, registry restart, qualification denial, rollback during an in-flight analysis, and a byte-identical evidence export from the original case revision. [Rollout and rollback tests](../tests/test_serving_api.py)
+
+Chrome 159 at 390 × 844 with reduced motion exercised Casebook confirmation, shadow selection, all three exposure changes, and rollback using the production build and synthetic serving fixture. The initial capture and served dashboard JavaScript had SHA-256 prefixes `95ededfc8df4` and `59f27e18c30d`.
+
 ### Phase 35 — Operator integration and deployment reliability
+
+**Complete.** Integrations supports a versioned, redacted OCSF Detection Finding export and one configured collector. The delivery journal preserves acknowledgements and retry state. An offline backup and restore preserves jobs, evidence, private sessions, cases, and outbox state. [Operator procedure and OCSF mapping](phase35-operator-pilot.md)
 
 **Build.** Run a production-like pilot with an authorized read-only input and one configured security monitoring destination. Add a versioned OCSF Detection Finding export profile with documented field mappings. Instrument queue delay, job failures, and export delivery. Rehearse upgrading and restoring the durable deployment against the Phase 24 performance baseline and the Phase 25 recovery policy. [OCSF Detection Finding](https://schema.ocsf.io/1.4.0/classes/detection_finding)
 
 **Acceptance.** A test collector validates exported samples against the pinned schema. Reimporting an input snapshot and retrying through collector outages preserve a stable event identity and provide visible delivery state. Restore a backup into a clean environment and verify expected job and evidence counts. Record p95 queue and evidence latency, memory, and redaction checks on the pinned workload.
 
+**Evidence.** A local single-worker upgrade from `5fe5a00` preserved the earlier analysis and case package. A clean restore verified 29 state files and three jobs in the original private session, including two completed analyses and one intentional failure. The collector validated 500 unique redacted findings against both schemas through a 503, a lost acknowledgement, and a successful retry. Reimport reused the same job, and all three delivery attempts carried the same batch digest. The Phase 25 upload, analysis, and publication interruption checks passed again. [Pilot receipt](../benchmarks/phase35-pilot-v1.reference.json) · [Pilot harness](../scripts/phase35_pilot.py)
+
+The 10,000-flow workload on an Apple M4 gave a queue p95 bucket upper bound of 2.0 s over six jobs, a replay-window API p95 of 1.912 ms over twenty requests, and 278.2 MiB peak API RSS. Chrome measured a 49.2 ms p95 over twenty keyboard seeks after four warmups. The recorded Phase 24 run measured 50.6 ms with the matched capture. These are measurements from one isolated local deployment. [Phase 24 baseline](frontend-motion.md#phase-24-investigation-trail) · [Pilot receipt](../benchmarks/phase35-pilot-v1.reference.json)
+
 ### Phase 36 — Reproducible release and analyst study
+
+**Release and scripted comparison complete.** The bundle contains the authorized synthetic demo, fitted fixture models, a prebuilt dashboard, a redacted case, and source and data fingerprints. The reviewer verifies the exported case and regenerates the manuscript exhibits. Human analyst enrollment and data collection remain pending. [Release walkthrough](../release/phase36/README.md) · [Study protocol](../release/phase36/study-protocol.md)
 
 **Build.** Package a versioned release with an authorized demo capture, a redacted sample case, model and data manifests, an operator walkthrough, and checks to regenerate the paper's tables. Compare the Phase 23 and Phase 36 interfaces on the same analyst tasks. Vary which version participants see first. Measure task completion, time to the correct flow, and incorrect evidence selections. Document participant count and test conditions.
 
 **Acceptance.** A second reviewer on a clean installation can analyze the demo capture, reproduce the expected case evidence, verify its exported package, and regenerate the reported experiment tables from versioned receipts. Archive the exact release and usability observations. Update the manuscript with supported findings, study limitations, and any inconclusive independent results.
 
+**Evidence.** The scripted comparison used both version orders and fresh Chrome profiles on an eight-flow capture. All eight observations opened the expected flow and recorded zero incorrect selections. No human participants were enrolled. The archived case pins two flows, one incident and two replay windows. New case IDs and timestamps vary by run. The verifier compares the captured decision, evidence and provenance and checks each export's own manifest digest. [Workflow observations](../benchmarks/phase36-workflow-v1.reference.json) · [Sample case](../release/phase36/sample-case.zip)
+
+## Phases 37 to 48
+
+The twelve-phase final-year extension targets 40,000–45,000 lines of application source. The incident reconstruction workstation will show what the network recorded and what the detector knew at a chosen moment, compare two policies on the same evidence, and let an examiner verify a redacted case offline. The plan includes an original showcase and console, a million-flow lab workload, and measured acceptance criteria through the examiner release. [Phase 37–48 roadmap](phase37-48-roadmap.md)
+
+### Phase 37 — Establish the baseline and evidence contracts
+
+**Complete locally.** Reproduced the frozen Phase 36 sample and redacted case, rebuilt the archived frontend with matching asset digests, and recorded the 10,000-flow pre-migration benchmark. Browser replay p95 was 49.5 ms across 20 measured seeks. Published the source inventory, versioned snapshot and decision contract, read-only legacy pin mapping, and checked-in synthetic fixture. The fixture reproduces the delayed flow, distinct sensor coverage intervals, and one changed decision on a five-flow paired cohort. [Contract and verification commands](phase37-evidence-contract.md) · [Benchmark receipt](../benchmarks/phase37-baseline-v1.reference.json) · [Fixture receipt](../benchmarks/phase37-reconstruction-v1.reference.json)
+
+### Phase 38 — Build the evidence query engine
+
+**Complete locally.** Added exact endpoint and time filters, snapshot-scoped cursor paging, private read caches, and cancellation through SQLite. Measured matching counts and page digests for three storage layouts through one million preloaded synthetic rows. Four scripted reviewers met both 100,000-flow latency budgets. A legacy migration and restart preserved the exact Casebook pins and exported package. [Implementation and verification](phase38-evidence-query.md) · [Next phase](phase37-48-roadmap.md#phase-39--stream-authorized-data-into-durable-revisions--2050-lines)
+
+### Phase 39 — Stream authorized data into durable revisions
+
+**Complete locally.** Added checksummed segment uploads and approved feed imports, resumable SQLite checkpoints, two leased workers, and atomic publication through the durable jobs API. The 4-vCPU, 8-GiB lab reached queryable evidence in 26.893 s p95 across twenty million-flow trials. The two-job stress test stayed within the RSS budget, and both interrupted jobs recovered matching evidence. The six-flow fixture preserved the original revision while recording the late observation and sensor coverage. [Implementation and verification](phase39-durable-revisions.md) · [Next phase](phase37-48-roadmap.md#phase-40--establish-the-design-system-and-showcase--1250-lines)
+
 ## Keep the history current
 
 When a phase closes, record the shipped behavior, affected entry points, test commands, and evidence or remaining gaps here. Update the research ledger when a phase changes a scientific claim or the method used to measure it. Keep older frozen evidence with the source and model identities originally tested. [Research ledger](../research/README.md#evidence-ledger) · [RC1 release record](../release/README.md)
 
-For Phases 24–36, record the capture and build identities for user-facing measurements. For model experiments, also preserve the dataset split, model, policy, and scoring code identities. Update the working manuscript with verified methods and results as they are established. [Working manuscript](../research/manuscript.tex)
+For Phases 24–48, record the capture and build identities for user-facing measurements. For model experiments, also preserve the dataset split, model, policy, and scoring code identities. Update the working manuscript with verified methods and results as they are established. [Working manuscript](../research/manuscript.tex)

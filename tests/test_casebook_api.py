@@ -1,5 +1,7 @@
 import asyncio
 import os
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,6 +14,8 @@ import api
 from src.analysis_job_store import CASEBOOK_FILENAME
 from src.analysis_jobs import AnalysisJobManager
 from src.casebook import Casebook
+from src.evidence_package import DIGEST_HEADER
+from src.evidence_query_index import FLOW_DIMENSIONS, QUERY_STATS, WINDOW_INCIDENTS, migrate_query_index
 from tests.capture_test_support import analyze_capture, issue_job_session
 from tests.test_replay_api import CAPTURE, ReplayDetector
 
@@ -133,6 +137,47 @@ class CasebookApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["reason"], "Preserve the findings for review.")
         self.assertEqual(history[0]["pins"], pins)
+
+    async def test_legacy_index_migration_preserves_pages_pins_and_case_package(self):
+        job_id, pins = await self.capture()
+        token = self.owner["Authorization"].removeprefix("Bearer ")
+        database = api.job_manager.result_path(token, job_id, ".sqlite3")
+        with closing(sqlite3.connect(database)) as db, db:
+            for table in (FLOW_DIMENSIONS, QUERY_STATS, WINDOW_INCIDENTS):
+                db.execute(f"DROP TABLE {table}")
+
+        case = await self.create_case(job_id, pins)
+        case_path = f"/cases/{case['id']}"
+        base = f"/jobs/{job_id}"
+        query = ("/flows?paging=cursor&sort=event_time&source_ip=192.0.2.1"
+                 "&start=2020-01-01T00:00:00Z&end=2020-01-01T00:01:00Z&limit=1")
+        paths = [
+            base + "/flows?limit=2&offset=1",
+            base + query,
+            base + "/replay?buckets=1",
+            base + "/replay/windows/0",
+            base + "/replay/windows/0/topology",
+            *(f"{case_path}/evidence/{kind}/{refs[0]}" for kind, refs in pins.items()),
+            f"{case_path}/revisions/1/evidence-package",
+        ]
+        before = [await self.client.get(path, headers=self.owner) for path in paths]
+        self.assertTrue(all(response.status_code == 200 for response in before))
+        cursor = before[1].json()["next_cursor"]
+        self.assertTrue(cursor)
+        continuation = base + query + "&cursor=" + cursor
+        second = await self.send("GET", continuation, self.owner)
+
+        api.job_manager.close()
+        self.assertTrue(migrate_query_index(database))
+        self.assertFalse(migrate_query_index(database))
+        self.open_storage()
+        for path, expected in zip(paths, before, strict=True):
+            with self.subTest(path=path):
+                response = await self.client.get(path, headers=self.owner)
+                self.assertEqual(response.status_code, 200, response.text if response.status_code != 200 else "")
+                self.assertEqual(response.content, expected.content)
+                self.assertEqual(response.headers.get(DIGEST_HEADER), expected.headers.get(DIGEST_HEADER))
+        self.assertEqual(await self.send("GET", continuation, self.owner), second)
 
     async def test_simultaneous_edits_preserve_the_current_revision_and_change_reasons(self):
         job_id, pins = await self.capture()

@@ -1,8 +1,10 @@
+import asyncio
 import sqlite3
 import unittest
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -10,7 +12,8 @@ import httpx
 import pandas as pd
 
 import api
-from src.analysis_jobs import AnalysisJobManager
+from src.analysis_jobs import AnalysisJobManager, JobError
+from src.evidence_read import open_evidence
 from tests.capture_test_support import analyze_capture, issue_job_session
 
 
@@ -37,6 +40,8 @@ class ReplayDetector:
         marker = frame["feature_a"]
         return pd.DataFrame({
             "flow_identifier": frame["Flow ID"],
+            "source_ip": frame.get("Source IP"),
+            "destination_ip": frame.get("Destination IP"),
             "predicted_class": marker.isin([1, 2, 3]).map({True: "DDoS", False: "BENIGN"}),
             "is_source_burst_alert": marker.isin([2, 4, 5]),
         })
@@ -71,6 +76,90 @@ class ReplayApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get(path, headers=self.headers, **kwargs)
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
+
+    async def test_cursor_keeps_its_snapshot_and_deterministic_event_order(self):
+        base, _ = await self._upload()
+        path = f"{base}/flows"
+        params = {"paging": "cursor", "limit": 2, "sort": "event_time"}
+        first = await self._read(path, params=params)
+        newer, _ = await self._upload(CAPTURE + b"7,arrived-later,192.0.2.1,198.51.100.9,443,2020-01-01T00:00:00Z\n")
+        second = await self._read(path, params={**params, "cursor": first["next_cursor"]})
+        third = await self._read(path, params={**params, "cursor": second["next_cursor"]})
+        for page, offset, ids in ((first, 0, [4, 2]), (second, 2, [5, 6]), (third, 4, [1, 3])):
+            with self.subTest(offset=offset):
+                self.assertEqual(page["snapshot_ref"], first["snapshot_ref"])
+                self.assertEqual(page["total"], 6)
+                self.assertEqual(page["offset"], offset)
+                self.assertEqual([row["flow_number"] for row in page["rows"]], ids)
+                legacy = await self._read(path, params={"limit": 2, "sort": "event_time", "offset": offset})
+                self.assertEqual(legacy, {key: page[key] for key in ("rows", "total", "limit", "offset")})
+        self.assertIsNone(first["previous_cursor"])
+        self.assertIsNone(third["next_cursor"])
+        self.assertEqual(await self._read(path, params={**params, "cursor": third["previous_cursor"]}), second)
+        self.assertEqual(await self._read(path, params={**params, "cursor": second["previous_cursor"]}), first)
+
+        fresh = await self._read(f"{newer}/flows", params=params)
+        self.assertNotEqual(fresh["snapshot_ref"], first["snapshot_ref"])
+        self.assertEqual(fresh["rows"][0]["flow_number"], 7)
+        cursor = first["next_cursor"]
+        altered = ("A" if cursor[0] != "A" else "B") + cursor[1:]
+        for target, query in (
+            (path, {"cursor": altered}), (path, {"cursor": cursor, "limit": 3}),
+            (path, {"cursor": cursor, "q": "tie"}), (path, {"cursor": cursor, "offset": 2}),
+            (f"{newer}/flows", {"cursor": cursor}),
+        ):
+            response = await self.client.get(target, params={**params, **query}, headers=self.headers)
+            self.assertEqual(response.status_code, 422, response.text)
+        other = await issue_job_session(self, self.client)
+        self.assertEqual((await self.client.get(path, params=params, headers=other)).status_code, 404)
+
+    async def test_exact_endpoints_and_nanosecond_bounds(self):
+        base, _ = await self._upload()
+        path = f"{base}/flows"
+        params = {
+            "source_ip": " 192.0.2.1 ", "destination_ip": "198.51.100.9",
+            "start": "2019-12-31T19:00:10.125-05:00", "end": "2020-01-01T00:00:10.125000001Z",
+            "sort": "event_time", "paging": "cursor",
+        }
+        page = await self._read(path, params=params)
+        self.assertEqual(page["total"], 2)
+        self.assertEqual([row["flow_number"] for row in page["rows"]], [2, 5])
+        for query in ({"start": "2020-01-01T00:00:10.125000001Z", "end": "2020-01-01T00:00:11Z"},
+                      {"source_ip": "192.0.2.10"}, {"destination_ip": "198.51.100.6"}):
+            self.assertEqual((await self._read(path, params={**params, **query}))["total"], 0)
+        for query in ({"start": "2020-01-01T00:00:00"}, {"end": params["start"]}, {"source_ip": " "},
+                      {"end": "2020-01-01T00:00:01+00:60"}, {"end": "9999-01-01T00:00:00Z"}):
+            response = await self.client.get(path, params={**params, **query}, headers=self.headers)
+            self.assertEqual(response.status_code, 422, response.text)
+
+    async def test_request_disconnect_interrupts_a_running_sqlite_statement(self):
+        base, analysis = await self._upload()
+        token = self.headers["Authorization"].removeprefix("Bearer ")
+        started, finished = Event(), Event()
+
+        async def receive():
+            self.assertTrue(await asyncio.to_thread(started.wait, 2))
+            return {"type": "http.disconnect"}
+
+        def read(cancelled):
+            with self.manager.result_file(token, analysis["job_id"], ".sqlite3") as path:
+                with open_evidence(path, cancelled) as db:
+                    db.create_function("started", 0, started.set)
+                    db.execute("""
+                        WITH RECURSIVE numbers(n) AS (
+                            SELECT 1 + COALESCE(started(), 0)
+                            UNION ALL SELECT n+1 FROM numbers WHERE n < 10000000
+                        )
+                        SELECT SUM(n) FROM numbers
+                    """).fetchone()
+                    finished.set()
+
+        request = api.Request({"type": "http", "path": base + "/flows"}, receive=receive)
+        with self.assertRaises(JobError) as error:
+            await api._read_evidence_request(request, read)
+        self.assertEqual(error.exception.status_code, 499)
+        self.assertFalse(finished.is_set())
+        self.assertEqual((await self._read(base + "/flows"))["total"], 6)
 
     async def test_sparse_capture_seeks_and_replays_recorded_evidence(self):
         base, analysis = await self._upload()

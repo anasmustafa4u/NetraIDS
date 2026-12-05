@@ -2,12 +2,15 @@
 
 import json
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from itertools import islice
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from .evidence_query_index import QUERY_STATS, WINDOW_INCIDENTS, has_table
+from .evidence_read import open_evidence
 
 
 REPLAY_VERSION = "netra-capture-replay-v1"
@@ -106,32 +109,31 @@ def store_replay(db, metadata, masks, *, alert_bits=_ALERT_BITS, checkpoint=None
 
 
 @contextmanager
-def _read_database(path):
+def _read_database(path, cancelled=None):
     path = Path(path).resolve()
     try:
-        connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+        with open_evidence(path, cancelled) as db, db:
+            db.execute("BEGIN")
+            if not has_table(db, "replay_windows"):
+                raise ReplayUnavailable("Run the capture again to index replay windows.")
+            yield db
     except sqlite3.OperationalError as exc:
         if not path.is_file():
             raise ReplayUnavailable("The analysis evidence is unavailable.") from exc
         raise
-    with closing(connection) as db, db:
-        db.execute("BEGIN")
-        indexed = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'replay_windows'")
-        if indexed.fetchone() is None:
-            raise ReplayUnavailable("Run the capture again to index replay windows.")
-        yield db
 
 
-def read_replay(path, *, buckets=60):
+def read_replay(path, *, buckets=60, cancelled=None):
     """Return bounded, consecutive groups of occupied replay windows."""
     if buckets < 1:
         raise ValueError("Replay requires at least one overview bucket.")
-    with _read_database(path) as db:
+    with _read_database(path, cancelled) as db:
         window_count, timed, first, last = db.execute("""
             SELECT COUNT(*), COALESCE(SUM(flow_count), 0), MIN(start_seconds), MAX(start_seconds)
             FROM replay_windows
         """).fetchone()
-        total_flows = db.execute("SELECT COUNT(*) FROM flows").fetchone()[0]
+        total_query = f"SELECT flow_count FROM {QUERY_STATS}" if has_table(db, QUERY_STATS) else "SELECT COUNT(*) FROM flows"
+        total_flows = db.execute(total_query).fetchone()[0]
         summary = _summary(window_count, timed, total_flows - timed, first, last)
         overview = []
         if window_count:
@@ -191,12 +193,26 @@ def _page(key, rows, total, limit, offset):
     }
 
 
+def _revision_window_context(db, start, end):
+    start_ns = max(-(2**63), start * _NANOS_PER_SECOND)
+    last_ns = min(2**63 - 1, end * _NANOS_PER_SECOND - 1)
+    coverage = [json.loads(payload) for (payload,) in db.execute("""
+        SELECT payload FROM revision_coverage WHERE start_ns <= ? AND end_ns > ?
+        ORDER BY source_id, start_ns
+    """, (last_ns, start_ns))]
+    late = dict(db.execute("""
+        SELECT source_id, COUNT(*) FROM revision_flow_times
+        WHERE minute_seconds=? AND late=1 GROUP BY source_id ORDER BY source_id
+    """, (start,)))
+    return {"coverage": coverage, "late_flows_by_source": late}
+
+
 def read_replay_window(
     path, index, *, flow_limit, flow_offset, event_limit, event_offset,
-    incident_limit, incident_offset,
+    incident_limit, incident_offset, cancelled=None,
 ):
     """Read synchronized evidence for one UTC minute in one read transaction."""
-    with _read_database(path) as db:
+    with _read_database(path, cancelled) as db:
         window = db.execute("""
             SELECT start_seconds, flow_count, flagged_flow_count
             FROM replay_windows WHERE window_index = ?
@@ -222,16 +238,24 @@ def read_replay_window(
         """, (start, end, event_limit, event_offset))
         event_page = _page("events", events, event_count, event_limit, event_offset)
 
-        incident_matches = """
-            SELECT incident_flows.incident_id
-            FROM replay_members JOIN incident_flows USING (flow_number)
-            WHERE replay_members.window_index = ?
-        """
-        incident_count = db.execute(f"SELECT COUNT(*) FROM incidents WHERE incident_id IN ({incident_matches})", (index,)).fetchone()[0]
-        incidents = db.execute(f"""
-            SELECT summary FROM incidents WHERE incident_id IN ({incident_matches})
-            ORDER BY sequence LIMIT ? OFFSET ?
-        """, (index, incident_limit, incident_offset))
+        if has_table(db, WINDOW_INCIDENTS):
+            incident_count = db.execute(f"SELECT COUNT(*) FROM {WINDOW_INCIDENTS} WHERE window_index=?", (index,)).fetchone()[0]
+            incidents = db.execute(f"""
+                SELECT incidents.summary FROM {WINDOW_INCIDENTS} AS members
+                JOIN incidents USING (incident_id)
+                WHERE members.window_index=? ORDER BY members.sequence LIMIT ? OFFSET ?
+            """, (index, incident_limit, incident_offset))
+        else:
+            incident_matches = """
+                SELECT incident_flows.incident_id
+                FROM replay_members JOIN incident_flows USING (flow_number)
+                WHERE replay_members.window_index = ?
+            """
+            incident_count = db.execute(f"SELECT COUNT(*) FROM incidents WHERE incident_id IN ({incident_matches})", (index,)).fetchone()[0]
+            incidents = db.execute(f"""
+                SELECT summary FROM incidents WHERE incident_id IN ({incident_matches})
+                ORDER BY sequence LIMIT ? OFFSET ?
+            """, (index, incident_limit, incident_offset))
         incident_page = _page("incidents", incidents, incident_count, incident_limit, incident_offset)
 
         return {
@@ -247,4 +271,6 @@ def read_replay_window(
             "flows": flow_page,
             "events": event_page,
             "incidents": incident_page,
+            **({"revision_context": _revision_window_context(db, start, end)}
+               if has_table(db, "revision_manifest") else {}),
         }

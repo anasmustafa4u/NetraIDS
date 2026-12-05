@@ -1,0 +1,31 @@
+# Phase 30 independent dataset admission
+
+The December 4, 2026 metadata review admitted zero sources and scored zero flows. TRUST Lab v0 remains pending, HIKARI-2021 is a sealed alternate, the public CTU-13 flow representation was excluded for measurement incompatibility, and the pinned ASEADOS-SDN-IoT export remains a historical regression corpus. Codex recorded the desk-review decisions in the manifest. The sources remain subject to data-custodian and research review before a later admission. [Review manifest](../benchmarks/phase30-admission-v1.json) · [Generated report](../benchmarks/phase30-admission-v1.reference.json)
+
+| Source | Verified evidence | Decision and blocker |
+| --- | --- | --- |
+| TRUST Lab v0 | The UPCT DOI record specifies CC BY 4.0, 16 single-class CSV exports, and one benign export. The publisher's repository lists the ZIP size and MD5. | **Pending, registered primary.** The exact source SHA-256s, original-session crosswalk and class support, and physical feature parity remain unverified. Ask UPCT for the DOI release manifest and original recording map, plus paired measurements that distinguish missing input from the zero values used in publisher preprocessing. [Institutional record](https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US) · [Official file listing](https://repositorio.upct.es/server/api/core/bundles/4eb4a822-97fa-433b-886e-5448b372b2c0/bitstreams?size=100) · [Publisher method](https://www.frontiersin.org/journals/computer-science/articles/10.3389/fcomp.2026.1803271/full) |
+| HIKARI-2021 v1.3.5 | Zenodo and DataCite specify CC BY 4.0. The downloaded archive matched the publisher MD5 and byte count. The report records archive and CSV SHA-256s and checks the label counts against the paper. | **Pending, alternate.** The verified CSV lacks recording IDs and a protocol field. Request an original-session crosswalk, protocol annotation, and paired measurements for parity. Set Background aside in the proposed evaluation. A future protocol must register this testbed before independent scoring. [Deposit file metadata](https://zenodo.org/api/records/5199540) · [Version rights](https://api.datacite.org/dois/10.5281/zenodo.5199540) · [Publisher study](https://www.mdpi.com/2076-3417/11/17/7868) |
+| CTU-13 bidirectional Argus | The publisher lists 13 original capture scenarios, documents Normal and Botnet labels separately from Background, and provides attributed reuse terms. | **Excluded for the current contract.** Public exports lack the required directional packet and transport-payload measurements. The publisher withholds the full mixed captures. Request an approved labeled re-extraction with original campaign lineage, or register a smaller common-feature study. [Publisher dataset](https://www.stratosphereips.org/datasets-ctu13) · [Reuse terms](https://mcfp.felk.cvut.cz/publicDatasets/CTU-13-Dataset/) · [Example flow listing](https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-42/detailed-bidirectional-flow-labels/) |
+| ASEADOS-SDN-IoT RC1 export | The exact merged CSV SHA-256 and file size were verified in RC1. The current audit matches both its digest and recording family to known prior exposure. | **Excluded from confirmation.** The same bytes were evaluated in RC1 and Phase 13. The merged export lacks original recording identifiers. Keep it for regression. [Publisher notes](https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt) · [Pinned RC1 manifest](../benchmarks/independent-release-v1.json) |
+
+## Reproduce the report
+
+Run these commands from the repository root. The first emits the report as JSON. The second checks byte equality with the checked-in report. Both use only the reviewed source metadata and pinned repository references.
+
+```bash
+python3 -m src.independent_admission
+python3 -m src.independent_admission --check
+python3 -m pytest -q tests/test_independent_admission.py
+```
+
+The audit compares exact source SHA-256s, original recording IDs, and recording families against the known development corpus, its splits, the prior sample files, and RC1. The inventory includes families reserved for development alongside those actually used. A no-match result for a documented family establishes only that catalogue comparison. Independent lineage still requires a source crosswalk and the reviewed file and native-record checks. A filename, archive part, or similar seven-feature vector cannot establish original recording identity.
+
+To repeat the HIKARI byte checks on an authorized local copy, run `shasum -a 256 ALLFLOWMETER_HIKARI2021.csv.zip` and `unzip -p ALLFLOWMETER_HIKARI2021.csv.zip ALLFLOWMETER_HIKARI2021.csv | shasum -a 256`. The 555,278 prequalification rows include 170,151 Background, 347,431 explicitly benign, and 37,696 labeled attacks. The receipt retains the four attack-family counts. These counts give no estimate of eligible class-bearing original recordings.
+
+## Resolve a pending source
+
+1. Obtain authorized, version-specific file and member identities. Record exact sizes and SHA-256s. Publisher MD5 metadata can corroborate a downloaded copy.
+2. Bind the exports to original acquisition groups and verify that the same original recordings or native rows did not appear in known development or historical evaluation. Count independent acquisition groups after eligibility. Phase 18 requires at least ten groups, including at least five with eligible benign flows and five with eligible attack flows.
+3. Check eligibility and labels at source. Pair known source rows or an authorized reference extraction to verify duration units, direction, TCP/UDP payload-only totals, counters, and unavailable fields. Recompute rates from the physical quantities. Preserve the reviewer, rationale, evidence and versioned changes.
+4. Exchange the reviewed normalized matrix fingerprint and admission receipt under the registered protocol. Keep candidate decisions and scores sealed through Phase 31 selection. The Phase 30 report records screening decisions. A later confirmation requires the separate score-ready receipt and a locked nominee. [Independent confirmation inputs](phase19-evaluation.md#confirm-a-qualified-nominee-on-independent-data)

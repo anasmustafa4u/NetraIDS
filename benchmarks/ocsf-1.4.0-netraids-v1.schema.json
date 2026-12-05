@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Redacted NetraIDS profile of OCSF 1.4.0 Detection Finding, class 2004.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "activity_id", "category_uid", "class_uid", "finding_info",
+    "metadata", "severity_id", "time", "type_uid", "unmapped"
+  ],
+  "properties": {
+    "activity_id": {"const": 1},
+    "category_uid": {"const": 2},
+    "class_uid": {"const": 2004},
+    "severity_id": {"const": 0},
+    "type_uid": {"const": 200401},
+    "time": {"type": "integer", "multipleOf": 60000},
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "product"],
+      "properties": {
+        "version": {"const": "1.4.0"},
+        "product": {"const": {"name": "NetraIDS", "vendor_name": "NetraIDS"}}
+      }
+    },
+    "finding_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "title"],
+      "properties": {
+        "uid": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "title": {"enum": ["NetraIDS behavioral detection", "NetraIDS endpoint activity detection", "NetraIDS flow detection"]}
+      }
+    },
+    "unmapped": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["netraids"],
+      "properties": {
+        "netraids": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile", "kind", "flow_count", "signals"],
+          "properties": {
+            "profile": {"const": "ocsf-1.4.0-netraids-v1"},
+            "kind": {"enum": ["behavioral", "model_window", "single_flow"]},
+            "flow_count": {"type": "integer", "minimum": 1},
+            "signals": {
+              "type": "object",
+              "propertyNames": {"enum": ["known", "binary", "anomaly", "source", "multiport", "target", "primary"]},
+              "additionalProperties": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    }
+  }
+}
